@@ -103,12 +103,12 @@ airgapvault/
 
 > **Rule:** Only ONE phase may be `IN PROGRESS`. Do not start the next phase until the current phase's Verification Gate passes with real CLI output.
 
-- [ ] **Phase 0 — Cloud & State Bootstrap (`IN PROGRESS`)**
+- [x] **Phase 0 — Cloud & State Bootstrap **
   - Verify AWS `ap-south-1` has 0 running resources + `$0.01` Zero-Spend Budget active.
   - Activate Microsoft Azure Free Account (`centralindia`), install Azure CLI (`az`), register resource providers, and create an Azure Cost Budget.
   - Create Grafana Cloud Free Tier stack + HCP Terraform Free organization (`01-foundation`, `02-aws-demo` workspaces set to Execution Mode: Local).
   - **Gate:** `aws sts get-caller-identity`, `az account show`, `terraform login`, and `git push` succeed cleanly.
-- [ ] **Phase 1 — Layer 1 Foundation (`infra/01-foundation`)**
+- [ ] **Phase 1 — Layer 1 Foundation (`infra/01-foundation`)(IN PROGRESS)**
   - Provision AWS VPC, S3 Gateway Endpoint, OIDC IAM, Provisioned DynamoDB, Lambda Hygiene Janitor + SNS, Azure Resource Group, Azure Blob Vault (`Standard_LRS`), and Azure Container Apps Environment.
   - **Gate:** `terraform apply` succeeds; Lambda janitor runs cleanly via test invoke; AWS Cost Explorer & Azure Cost Management show `$0.00`.
 - [ ] **Phase 2 — Containerized App, Backup Worker & Restore Verifier (`app/`)**
@@ -134,6 +134,4 @@ airgapvault/
 Every AI coding session on this repository **MUST** follow these three rules:
 1. **Plan Before Code:** Before generating or editing any file, list (a) the exact file paths to be created/modified, (b) confirmation that zero banned/paid always-on AWS/Azure resources are introduced, and (c) wait for explicit `"go"` approval.
 2. **Scope Lock:** Touch only files belonging to the currently `IN PROGRESS` phase. Never refactor unrelated phases unless explicitly asked.
-3. **Mandatory Handoff:** At the end of every working session or phase gate, update `HANDOFF.md` with: completed artifacts, verified Terraform outputs/commands, open issues, and the exact next 3 steps.git add PROJECT_SPEC.md
-git commit -m "docs: switch secondary cloud from GCP to Microsoft Azure in PROJECT_SPEC"
-git push -u origin main
+3. **Mandatory Handoff:** At the end of every working session or phase gate, update `HANDOFF.md` with: completed artifacts, verified Terraform outputs/commands, open issues, and the exact next 3 steps.
