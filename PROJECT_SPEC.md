@@ -108,10 +108,10 @@ airgapvault/
   - Activate Microsoft Azure Free Account (`centralindia`), install Azure CLI (`az`), register resource providers, and create an Azure Cost Budget.
   - Create Grafana Cloud Free Tier stack + HCP Terraform Free organization (`01-foundation`, `02-aws-demo` workspaces set to Execution Mode: Local).
   - **Gate:** `aws sts get-caller-identity`, `az account show`, `terraform login`, and `git push` succeed cleanly.
-- [ ] **Phase 1 — Layer 1 Foundation (`infra/01-foundation`)(IN PROGRESS)**
+- [x] **Phase 1 — Layer 1 Foundation (`infra/01-foundation`)**
   - Provision AWS VPC, S3 Gateway Endpoint, OIDC IAM, Provisioned DynamoDB, Lambda Hygiene Janitor + SNS, Azure Resource Group, Azure Blob Vault (`Standard_LRS`), and Azure Container Apps Environment.
   - **Gate:** `terraform apply` succeeds; Lambda janitor runs cleanly via test invoke; AWS Cost Explorer & Azure Cost Management show `$0.00`.
-- [ ] **Phase 2 — Containerized App, Backup Worker & Restore Verifier (`app/`)**
+- [ ] **Phase 2 — Containerized App, Backup Worker & Restore Verifier (`app/`) (IN PROGRESS)**
   - Build `api-ui`, `backup-worker` (`age` + AWS S3 / Azure Blob SDK), and `restore-verifier` (SQL checksum + Prometheus `/metrics`).
   - Deploy `api-ui` to Azure Container Apps (`min_replicas = 0`, 24/7 live HTTPS URL showing DynamoDB history + `AWS Stack: Hibernated` status).
   - **Gate:** Live Azure Container Apps HTTPS URL loads; Docker images pass Trivy scan with zero Critical CVEs.
