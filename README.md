@@ -99,7 +99,7 @@ flowchart TB
 | ADR-001 | Cross-cloud isolation (AWS IAM vs. Microsoft Entra ID) | One compromised IAM principal can't wipe both production workloads and the immutable backups. Cross-cloud read access for the UI is scoped to a read-only AWS Lambda Function URL (`X-Audit-Token`) and an Azure User-Assigned Managed Identity (`Storage Blob Data Reader`). |
 | ADR-002 | 3-layer Terraform split (`01-foundation`, `02-aws-demo`, `03-prod-eks`) | Always-on networking, IAM OIDC, DynamoDB, the Azure Vault, and the UI stay live at `$0.00/mo`, while billable compute is isolated in an ephemeral Layer 2 (`k3s` on `t3.small`). A single umbrella Helm chart (`values-demo.yaml` / `values-prod.yaml`) keeps parity with the CI-benchmarked Multi-AZ EKS production spec (`03-prod-eks`) at `>99%` lower cost. |
 | ADR-003 | Client-side `age` encryption + S3 `AES256` (demo) vs. KMS CMK (prod) | Skips the `$1.00/mo` per AWS KMS Customer-Managed Key in dev/demo, and the data is still encrypted end to end before it leaves the pod. KMS CMK and locked `COMPLIANCE` WORM retention stay codified and CI-validated in `infra/03-prod-eks/`. |
-| ADR-004 | 24/7 UI on Azure Container Apps (`min_replicas = 0`) | Consumption-tier scale-to-zero (`0.25 vCPU / 0.5 GiB`, Log Analytics omitted) keeps a live HTTPS portfolio dashboard online 24/7 within Azure's Always-Free grant, even while the AWS compute layer is fully destroyed. |
+| ADR-004 | 24/7 UI on Azure Container Apps (`min_replicas = 0`) | Consumption-tier scale-to-zero (`0.25 vCPU / 0.5 GiB`, Log Analytics omitted) keeps a live HTTPS status dashboard online 24/7 within Azure's Always-Free grant, even while the AWS compute layer is fully destroyed. |
 | ADR-005 | Keyless GitHub Actions OIDC with immutable subject claims | No long-lived AWS access keys in GitHub Secrets. IAM trust policies are locked to GitHub's July 2026 immutable subject format (`repo:nashadpk@46085508/airgapvault@1502103995:...`), with read-only plan roles separated from `main`-only deploy/destroy roles. |
 
 ## Three-layer FinOps cost benchmark
@@ -153,9 +153,8 @@ I tested AirGapVault against both healthy and adversarial restore scenarios befo
 ```text
 airgapvault/
 ├── PROJECT_SPEC.md                     # Locked architectural rules, regions & cost guardrails
-├── HANDOFF.md                          # Phase-by-phase verified state & operational notes
 ├── README.md                           # Architecture, ADRs, FinOps benchmark & demo runbook
-├── docs/images/                        # Architecture diagram & portfolio screenshots
+├── docs/images/                        # Architecture diagram & verification screenshots
 ├── infra/
 │   ├── 01-foundation/                  # Layer 1: Always-on $0.00/mo (AWS + Azure + Grafana Cloud)
 │   ├── 02-aws-demo/                    # Layer 2: Ephemeral AWS k3s demo (reads 01-foundation state)
@@ -261,9 +260,9 @@ bash scripts/destroy.sh
 terraform -chdir=infra/01-foundation destroy
 ```
 
-## 15-minute live interview demo runbook (Windows 11 / PowerShell)
+## 15-minute live demo runbook (Windows 11 / PowerShell)
 
-This is a timeboxed script for demoing the live multi-cloud setup in an interview. The whole run costs less than `$0.07`.
+This is a timeboxed walkthrough for running a live end-to-end multi-cloud backup and restore drill. The whole run costs less than `$0.07`.
 
 ### Minute 0 to 2: always-on `$0.00` control plane and architecture
 1. Open the live Recovery Readiness UI:

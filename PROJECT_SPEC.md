@@ -64,7 +64,6 @@ Any code, Terraform block, or workflow introducing the following in **`01-founda
 ```text
 airgapvault/
 ├── PROJECT_SPEC.md                     # This file (locked architectural rules)
-├── HANDOFF.md                          # Updated at the end of every phase
 ├── README.md                           # ADRs, architecture diagram, Infracost diff, 15-min demo guide
 ├── infra/
 │   ├── 01-foundation/                  # Always-on $0/mo (AWS + Azure + Grafana Cloud)
@@ -124,14 +123,13 @@ airgapvault/
 - [x] **Phase 5 — CI/CD, Drift Detection & Prod EKS Benchmark (`.github/workflows/` + `infra/03-prod-eks`)**
   - Wire OIDC workflows (`ci-validate-security`, `build-push-images`, `demo-aws-up`, `demo-aws-autodestroy`, `drift-check`) and `03-prod-eks` Infracost comparison.
   - **Gate:** PR displays automated Checkov + Trivy + Infracost Demo-vs-Prod diff; `demo-aws-autodestroy` verified cleanly.
-- [x] **Phase 6 — Portfolio & Interview Packaging (`README.md`)**
-  - Finalize Architecture Diagram, ADRs, failure-mode alert screenshot, Infracost screenshot, CV bullets, and 15-minute live demo script.
+- [x] **Phase 6 — Documentation & Operational Packaging (`README.md`)**
+  - Finalize Architecture Diagram, ADRs, failure-mode alert screenshot, Infracost screenshot, and 15-minute live demo runbook.
 
 ---
 
 ## 7. AI Collaboration & Anti-Drift Protocol
 
-Every AI coding session on this repository **MUST** follow these three rules:
+Every AI coding session on this repository **MUST** follow these two rules:
 1. **Plan Before Code:** Before generating or editing any file, list (a) the exact file paths to be created/modified, (b) confirmation that zero banned/paid always-on AWS/Azure resources are introduced, and (c) wait for explicit `"go"` approval.
 2. **Scope Lock:** Touch only files belonging to the currently `IN PROGRESS` phase. Never refactor unrelated phases unless explicitly asked.
-3. **Mandatory Handoff:** At the end of every working session or phase gate, update `HANDOFF.md` with: completed artifacts, verified Terraform outputs/commands, open issues, and the exact next 3 steps.
