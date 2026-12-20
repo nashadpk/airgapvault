@@ -1,0 +1,79 @@
+name: Weekly Drift Check (Layer 1 Foundation)
+
+on:
+  schedule:
+    # Weekly Mondays at 09:00 IST (03:30 UTC)
+    - cron: "30 3 * * 1"
+  workflow_dispatch:
+
+permissions:
+  id-token: write
+  contents: read
+
+concurrency:
+  group: drift-check-01-foundation
+  cancel-in-progress: true
+
+jobs:
+  drift-check:
+    name: Terraform Drift Detection (01-foundation)
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Configure AWS read-only credentials via GitHub OIDC
+        uses: aws-actions/configure-aws-credentials@v4
+        with:
+          role-to-assume: ${{ vars.AWS_OIDC_PLAN_ROLE_ARN || 'arn:aws:iam::353452453998:role/airgapvault-gha-plan-ro' }}
+          aws-region: ${{ vars.AWS_REGION || 'ap-south-1' }}
+          role-session-name: airgapvault-drift-check
+
+      - name: Configure Azure read-only credentials via Entra ID OIDC (when configured)
+        if: ${{ vars.AZURE_CLIENT_ID != '' }}
+        uses: azure/login@v2
+        with:
+          client-id: ${{ vars.AZURE_CLIENT_ID }}
+          tenant-id: ${{ vars.AZURE_TENANT_ID }}
+          subscription-id: ${{ vars.AZURE_SUBSCRIPTION_ID }}
+
+      - name: Setup Terraform (HCP Terraform Local Execution Mode)
+        uses: hashicorp/setup-terraform@v3
+        with:
+          terraform_version: "1.10.5"
+          cli_config_credentials_token: ${{ secrets.TF_API_TOKEN }}
+          terraform_wrapper: false
+
+      - name: Initialize Layer 1 (01-foundation)
+        run: terraform -chdir=infra/01-foundation init -input=false
+
+      - name: Run drift plan with -detailed-exitcode
+        id: drift
+        continue-on-error: true
+        env:
+          TF_VAR_azure_subscription_id: ${{ vars.AZURE_SUBSCRIPTION_ID }}
+          TF_VAR_alert_email: ${{ vars.ALERT_EMAIL || 'nashadpk02@gmail.com' }}
+          TF_VAR_enable_grafana: "false"
+        run: |
+          set +e
+          terraform -chdir=infra/01-foundation plan -detailed-exitcode -input=false -no-color
+          EXIT_CODE=$?
+          echo "exit_code=${EXIT_CODE}" >> "$GITHUB_OUTPUT"
+          exit 0
+
+      - name: Evaluate drift check result
+        run: |
+          CODE="${{ steps.drift.outputs.exit_code }}"
+          if [[ "${CODE}" == "0" ]]; then
+            echo "### Drift Check PASSED — No Drift Detected" >> "$GITHUB_STEP_SUMMARY"
+            echo "Layer 1 (\`infra/01-foundation\`) matches Terraform state cleanly." >> "$GITHUB_STEP_SUMMARY"
+            exit 0
+          elif [[ "${CODE}" == "2" ]]; then
+            echo "### DRIFT DETECTED in Layer 1 (01-foundation)" >> "$GITHUB_STEP_SUMMARY"
+            echo "Review the \`terraform plan\` output above to reconcile out-of-band cloud changes." >> "$GITHUB_STEP_SUMMARY"
+            exit 1
+          else
+            echo "### Drift Check Error (exit code ${CODE})" >> "$GITHUB_STEP_SUMMARY"
+            echo "Ensure \`TF_API_TOKEN\` secret and Azure OIDC variables (\`AZURE_CLIENT_ID\`, \`AZURE_TENANT_ID\`, \`AZURE_SUBSCRIPTION_ID\`) are configured." >> "$GITHUB_STEP_SUMMARY"
+            exit 1
+          fi

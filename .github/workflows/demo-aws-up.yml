@@ -1,0 +1,76 @@
+name: Demo AWS Up (Layer 2 Ephemeral k3s)
+
+on:
+  workflow_dispatch:
+    inputs:
+      enable_rds:
+        description: "Provision optional private RDS db.t4g.micro (default false uses containerized Postgres)"
+        required: false
+        default: false
+        type: boolean
+      deploy_helm:
+        description: "Also mint short-lived Azure Blob SAS (via Azure OIDC) and deploy Helm chart over SSM"
+        required: false
+        default: true
+        type: boolean
+
+permissions:
+  id-token: write
+  contents: read
+
+concurrency:
+  group: layer2-aws-demo
+  cancel-in-progress: false
+
+jobs:
+  demo-up:
+    name: Provision 02-aws-demo & Deploy Helm
+    runs-on: ubuntu-latest
+    steps:
+      - name: Enforce main branch execution
+        if: github.ref != 'refs/heads/main'
+        run: |
+          echo "ERROR: airgapvault-gha-demo-deployer OIDC trust is locked strictly to refs/heads/main." >&2
+          exit 1
+
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Configure AWS credentials via GitHub OIDC (zero static keys)
+        uses: aws-actions/configure-aws-credentials@v4
+        with:
+          role-to-assume: ${{ vars.AWS_OIDC_DEMO_DEPLOY_ROLE_ARN || 'arn:aws:iam::353452453998:role/airgapvault-gha-demo-deployer' }}
+          aws-region: ${{ vars.AWS_REGION || 'ap-south-1' }}
+          role-session-name: airgapvault-demo-up
+
+      - name: Configure Azure credentials via Entra ID OIDC (optional, for SAS minting)
+        if: ${{ inputs.deploy_helm && vars.AZURE_CLIENT_ID != '' }}
+        uses: azure/login@v2
+        with:
+          client-id: ${{ vars.AZURE_CLIENT_ID }}
+          tenant-id: ${{ vars.AZURE_TENANT_ID }}
+          subscription-id: ${{ vars.AZURE_SUBSCRIPTION_ID }}
+
+      - name: Setup Terraform (HCP Terraform Local Execution Mode)
+        uses: hashicorp/setup-terraform@v3
+        with:
+          terraform_version: "1.10.5"
+          cli_config_credentials_token: ${{ secrets.TF_API_TOKEN }}
+          terraform_wrapper: false
+
+      - name: Bring up Layer 2 demo & deploy Helm over SSM
+        if: ${{ inputs.deploy_helm && vars.AZURE_CLIENT_ID != '' }}
+        env:
+          TF_VAR_enable_rds: ${{ inputs.enable_rds }}
+          TF_VAR_enable_worm_lock: "false"
+        run: bash scripts/demo-up.sh
+
+      - name: Apply Layer 2 Terraform only (when deploy_helm=false or Azure OIDC not yet configured)
+        if: ${{ !inputs.deploy_helm || vars.AZURE_CLIENT_ID == '' }}
+        env:
+          TF_VAR_enable_rds: ${{ inputs.enable_rds }}
+          TF_VAR_enable_worm_lock: "false"
+        run: |
+          terraform -chdir=infra/02-aws-demo init -input=false
+          terraform -chdir=infra/02-aws-demo apply -auto-approve -input=false
+          echo "Layer 2 EC2 + S3 Governance bucket provisioned. Configure Azure OIDC variables (AZURE_CLIENT_ID/TENANT_ID/SUBSCRIPTION_ID) to also run Helm deployment in CI." >> "$GITHUB_STEP_SUMMARY"
