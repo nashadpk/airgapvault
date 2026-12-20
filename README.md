@@ -1,36 +1,37 @@
 # AirGapVault
 
-Multi-Cloud Ransomware-Resilient Backup, Automated DR Verification & Zero-Waste FinOps Platform
+Multi-cloud ransomware-resilient backup, automated disaster-recovery verification, and zero-waste FinOps platform.
 
 > AWS (`ap-south-1` Mumbai) + Microsoft Azure (`centralindia` Pune) | Terraform `>= 1.10` | `k3s` / EKS + Helm | Grafana Cloud | `$0.00/mo` idle cost
 
-AirGapVault goes after the "0" in the 3-2-1-1-0 backup rule (zero unverified recoveries) across two isolated cloud identity planes, AWS IAM and Microsoft Entra ID. It takes client-side encrypted database backups from AWS (`ap-south-1` Mumbai) and stores them in an immutable Azure Blob Storage vault (`centralindia` Pune). It then proves each backup is recoverable by restoring it inside an ephemeral Kubernetes `Job` pod, and exports live RTO (Recovery Time Objective) metrics to Grafana Cloud. A three-layer Terraform architecture and a nightly OIDC kill-switch keep idle spend at `$0.00/mo`.
+AirGapVault addresses the "0" in the 3-2-1-1-0 backup rule (zero unverified recoveries) across two isolated cloud identity planes, AWS IAM and Microsoft Entra ID. It takes client-side encrypted PostgreSQL backups from AWS (`ap-south-1` Mumbai) and vaults them in an immutable Azure Blob Storage container (`centralindia` Pune). An ephemeral Kubernetes `Job` pod pulls each backup back, restores it into a throwaway database, verifies checksum and row integrity, and exports live Recovery Time Objective (RTO) metrics to Grafana Cloud. A three-layer Terraform layout and a nightly OIDC kill-switch keep idle spend at `$0.00/mo`.
 
 ### Live endpoints and CI proof
+
 | Resource | URL | Status / Cost |
 | :--- | :--- | :--- |
-| 24/7 Recovery Readiness UI *(Azure Container Apps)* | [ca-airgapvault-ui.wittysky-9026b050.centralindia.azurecontainerapps.io](https://ca-airgapvault-ui.wittysky-9026b050.centralindia.azurecontainerapps.io) | Always-On (`min_replicas = 0`, `$0.00/mo`) |
-| Live DR SLA Dashboard *(Grafana Cloud)* | [AirGapVault DR SLA & Restore Verification](https://cordialjuniper2040.grafana.net/d/airgapvault-dr-sla/airgapvault-dr-sla-and-restore-verification) | Terraform-managed (`grafana/grafana`) |
-| PR #1 Security & FinOps Gate *(GitHub Actions)* | [github.com/nashadpk/airgapvault/pull/1](https://github.com/nashadpk/airgapvault/pull/1) | `7/7` checks passed (Checkov, Trivy `v0.36.0`, Infracost) |
+| 24/7 Recovery Readiness UI (Azure Container Apps) | [ca-airgapvault-ui.wittysky-9026b050.centralindia.azurecontainerapps.io](https://ca-airgapvault-ui.wittysky-9026b050.centralindia.azurecontainerapps.io) | Always-on (`min_replicas = 0`, `$0.00/mo`) |
+| Live DR SLA Dashboard (Grafana Cloud) | [AirGapVault DR SLA & Restore Verification](https://cordialjuniper2040.grafana.net/d/airgapvault-dr-sla/airgapvault-dr-sla-and-restore-verification) | Terraform-managed (`grafana/grafana`) |
+| PR #1 Security & FinOps Gate (GitHub Actions) | [github.com/nashadpk/airgapvault/pull/1](https://github.com/nashadpk/airgapvault/pull/1) | `7/7` checks passed (Checkov, Trivy `v0.36.0`, Infracost) |
 
-## Why AirGapVault?
+## Why AirGapVault
 
-Most backup pipelines break in one of two ways during a real ransomware or account-compromise incident:
+Most backup pipelines fail in one of two ways during a ransomware or account-compromise incident:
 
-1. Shared blast radius. Backups sit in the same cloud account or IAM identity plane as production workloads, so an attacker who compromises AWS IAM can delete or tamper with snapshots in minutes.
-2. Schrödinger's backups. Teams assume a `200 OK` upload means the backup is recoverable, then find corrupted archives, missing schemas, or broken encryption keys in the middle of an outage.
+1. Shared blast radius. Backups sit in the same cloud account or IAM plane as production workloads, so a compromised AWS IAM principal can delete or tamper with snapshots in minutes.
+2. Schrödinger's backups. Teams treat a `200 OK` upload as proof of recoverability, then run into corrupted archives, missing schemas, or broken encryption keys during an outage.
 
-AirGapVault addresses both:
+AirGapVault separates both failure modes:
 
-* Two isolated identity planes. Production workloads run in AWS (`ap-south-1`). The immutable recovery vault and the 24/7 Readiness UI run in Microsoft Azure (`centralindia`) under Microsoft Entra ID / Azure RBAC.
-* Automated proof of recovery. An ephemeral Kubernetes `restore-verifier` pod pulls every backup back from Azure Blob Storage, decrypts it with `age`, and checks SHA-256 ciphertext integrity. It restores the data into a throwaway `postgres:17-alpine` sidecar and runs SQL row/schema assertions. The exact RTO is recorded in DynamoDB and Grafana Cloud.
+* Isolated identity planes. Production workloads run in AWS (`ap-south-1`). The immutable recovery vault and the 24/7 Readiness UI run in Microsoft Azure (`centralindia`) under Microsoft Entra ID and Azure RBAC.
+* Automated restore verification. An ephemeral Kubernetes `restore-verifier` pod pulls each backup from Azure Blob Storage, decrypts it with `age`, and verifies SHA-256 ciphertext integrity. It restores the dump into a throwaway `postgres:17-alpine` sidecar, runs SQL row and schema assertions, and writes the measured RTO to DynamoDB and Grafana Cloud.
 
 ## Multi-cloud architecture
 
-![AirGapVault Multi-Cloud Architecture](docs/images/architecture-diagram.svg)
 
-<details>
-<summary>View interactive Mermaid diagram</summary>
+
+&lt;details&gt;
+&lt;summary&gt;View interactive Mermaid diagram&lt;/summary&gt;
 
 ```mermaid
 flowchart TB
@@ -90,70 +91,69 @@ flowchart TB
     READER --> DDB
 ```
 
-</details>
+&lt;/details&gt;
 
 ## Architecture Decision Records (ADRs)
 
-| ADR | Decision | Rationale & trade-offs |
+| ADR | Decision | Rationale and trade-offs |
 | :--- | :--- | :--- |
-| ADR-001 | Cross-cloud isolation (AWS IAM vs. Microsoft Entra ID) | One compromised IAM principal can't wipe both production workloads and the immutable backups. Cross-cloud read access for the UI is scoped to a read-only AWS Lambda Function URL (`X-Audit-Token`) and an Azure User-Assigned Managed Identity (`Storage Blob Data Reader`). |
-| ADR-002 | 3-layer Terraform split (`01-foundation`, `02-aws-demo`, `03-prod-eks`) | Always-on networking, IAM OIDC, DynamoDB, the Azure Vault, and the UI stay live at `$0.00/mo`, while billable compute is isolated in an ephemeral Layer 2 (`k3s` on `t3.small`). A single umbrella Helm chart (`values-demo.yaml` / `values-prod.yaml`) keeps parity with the CI-benchmarked Multi-AZ EKS production spec (`03-prod-eks`) at `>99%` lower cost. |
-| ADR-003 | Client-side `age` encryption + S3 `AES256` (demo) vs. KMS CMK (prod) | Skips the `$1.00/mo` per AWS KMS Customer-Managed Key in dev/demo, and the data is still encrypted end to end before it leaves the pod. KMS CMK and locked `COMPLIANCE` WORM retention stay codified and CI-validated in `infra/03-prod-eks/`. |
-| ADR-004 | 24/7 UI on Azure Container Apps (`min_replicas = 0`) | Consumption-tier scale-to-zero (`0.25 vCPU / 0.5 GiB`, Log Analytics omitted) keeps a live HTTPS status dashboard online 24/7 within Azure's Always-Free grant, even while the AWS compute layer is fully destroyed. |
-| ADR-005 | Keyless GitHub Actions OIDC with immutable subject claims | No long-lived AWS access keys in GitHub Secrets. IAM trust policies are locked to GitHub's July 2026 immutable subject format (`repo:nashadpk@46085508/airgapvault@1502103995:...`), with read-only plan roles separated from `main`-only deploy/destroy roles. |
+| ADR-001 | Cross-cloud isolation (AWS IAM vs. Microsoft Entra ID) | One compromised IAM principal cannot wipe both production workloads and immutable backups. Cross-cloud read access for the UI is limited to a read-only AWS Lambda Function URL (`X-Audit-Token`) and an Azure User-Assigned Managed Identity (`Storage Blob Data Reader`). |
+| ADR-002 | 3-layer Terraform split (`01-foundation`, `02-aws-demo`, `03-prod-eks`) | Always-on networking, IAM OIDC, DynamoDB, the Azure Vault, and the UI stay live at `$0.00/mo`, while billable compute sits in an ephemeral Layer 2 (`k3s` on `t3.small`). One umbrella Helm chart (`values-demo.yaml` / `values-prod.yaml`) keeps workload parity with the CI-benchmarked Multi-AZ EKS production spec (`03-prod-eks`) at `>99%` lower cost. |
+| ADR-003 | Client-side `age` encryption + S3 `AES256` (demo) vs. KMS CMK (prod) | Avoids the `$1.00/mo` charge per AWS KMS Customer-Managed Key in dev/demo while still encrypting backup payloads before they leave the pod. KMS CMK and locked `COMPLIANCE` WORM retention remain codified and CI-validated in `infra/03-prod-eks/`. |
+| ADR-004 | 24/7 UI on Azure Container Apps (`min_replicas = 0`) | Consumption-tier scale-to-zero (`0.25 vCPU / 0.5 GiB`, Log Analytics omitted) keeps a live HTTPS status dashboard available 24/7 within Azure's Always-Free grant, even when the AWS compute layer is destroyed. |
+| ADR-005 | Keyless GitHub Actions OIDC with immutable subject claims | Avoids long-lived AWS access keys in GitHub Secrets. IAM trust policies lock to GitHub's July 2026 immutable subject format (`repo:nashadpk@46085508/airgapvault@1502103995:...`), separating read-only plan roles from `main`-only deploy and destroy roles. |
 
 ## Three-layer FinOps cost benchmark
 
-Infracost ran on [PR #1](https://github.com/nashadpk/airgapvault/pull/1) (`ap-south-1` Mumbai + `centralindia` Pune) and produced these numbers:
+Infracost ran on [PR #1](https://github.com/nashadpk/airgapvault/pull/1) (`ap-south-1` Mumbai + `centralindia` Pune) and produced these estimates:
 
-| Terraform layer | Purpose & contents | Lifecycle | Infracost 24/7 estimate | Actual spend |
+| Terraform layer | Purpose and contents | Lifecycle | Infracost 24/7 estimate | Actual spend |
 | :--- | :--- | :--- | ---: | ---: |
-| `infra/01-foundation` | AWS VPC, Free S3 Gateway Endpoint, GitHub OIDC IAM, Provisioned DynamoDB (5/5), Lambda Hygiene Janitor + SNS, `$0.01` AWS Budget, Azure Blob Vault (`Standard_LRS`), Azure Container Apps UI (`min_replicas = 0`), Grafana Cloud Dashboards & Alerts | Always-On 24/7 | `$0.00/mo` | `$0.00/mo` |
-| `infra/02-aws-demo` | IMDSv2 `t3.small` EC2 running `k3s` + Helm + Prometheus Agent, S3 Object Lock bucket (Governance mode), PostgreSQL 17 | On-Demand + Nightly `00:00 IST` OIDC Kill-Switch | `~$18.00/mo` | `~$0.05 to $0.07` per 2-hr demo (`$0.00` idle) |
-| `infra/03-prod-eks` | Multi-AZ EKS + Managed Node Group (`t3.medium`), 2x NAT Gateways, Private ALB, Multi-AZ RDS PostgreSQL 17 (`db.t4g.medium`), KMS CMK, IRSA, S3 `COMPLIANCE` WORM | CI-Validated & Infracost-Only (never applied) | `$395.85/mo` *(exact: `$395.845/mo`)* | `$0.00/mo` (`>99%` FinOps savings) |
+| `infra/01-foundation` | AWS VPC, Free S3 Gateway Endpoint, GitHub OIDC IAM, Provisioned DynamoDB (5/5), Lambda Hygiene Janitor + SNS, `$0.01` AWS Budget, Azure Blob Vault (`Standard_LRS`), Azure Container Apps UI (`min_replicas = 0`), Grafana Cloud Dashboards & Alerts | Always-on 24/7 | `$0.00/mo` | `$0.00/mo` |
+| `infra/02-aws-demo` | IMDSv2 `t3.small` EC2 running `k3s` + Helm + Prometheus Agent, S3 Object Lock bucket (Governance mode), PostgreSQL 17 | On-demand + nightly `00:00 IST` OIDC kill-switch | `~$18.00/mo` | `~$0.05 to $0.07` per 2-hr demo (`$0.00` idle) |
+| `infra/03-prod-eks` | Multi-AZ EKS + Managed Node Group (`t3.medium`), 2x NAT Gateways, Private ALB, Multi-AZ RDS PostgreSQL 17 (`db.t4g.medium`), KMS CMK, IRSA, S3 `COMPLIANCE` WORM | CI-validated and Infracost-only (never applied) | `$395.85/mo` (exact: `$395.845/mo`) | `$0.00/mo` (`>99%` FinOps savings) |
 
-## Security, compliance and CI/CD
+## Security, compliance, and CI/CD
 
 | Control domain | Implementation | Evidence |
 | :--- | :--- | :--- |
-| Keyless CI/CD auth | GitHub Actions OIDC (`airgapvault-gha-plan-ro` RO, `airgapvault-gha-demo-deployer` `main`-only) | Immutable subject `nashadpk@46085508/airgapvault@1502103995`, and zero static AWS/Azure keys in GitHub Secrets |
-| IaC & container scanning | `terraform fmt/validate`, `tflint`, Checkov, Trivy `v0.36.0` (IaC + all 3 GHCR container images) | PR #1 passed `7/7` checks with 0 CRITICAL CVEs and 0 CRITICAL misconfigurations |
-| Compute & network hardening | IMDSv2 enforced (`http_tokens = "required"`, `hop_limit = 2`), AWS SSM Session Manager (zero SSH port 22), `map_public_ip_on_launch = false`, Free S3 Gateway VPC Endpoint, TLS-only S3 policy | Checked in `infra/modules/aws-demo-k3s/` and `infra/modules/aws-vpc/` |
-| Zero-waste enforcement | Nightly `00:00 IST` (`demo-aws-autodestroy.yml`), daily `00:30 IST` AWS Lambda Hygiene Janitor (`airgapvault-hygiene-janitor`), weekly `drift-check.yml`, `$0.01` AWS Budget | Keyless OIDC auto-destroy Run `50653407473` finished in 28s with `0` unattached EBS volumes, `0` unassociated EIPs, and `0` active Layer 2 EC2s |
+| Keyless CI/CD auth | GitHub Actions OIDC (`airgapvault-gha-plan-ro` RO, `airgapvault-gha-demo-deployer` `main`-only) | Immutable subject `nashadpk@46085508/airgapvault@1502103995`; zero static AWS or Azure keys in GitHub Secrets |
+| IaC and container scanning | `terraform fmt/validate`, `tflint`, Checkov, Trivy `v0.36.0` (IaC + all 3 GHCR container images) | PR #1 passed `7/7` checks with 0 CRITICAL CVEs and 0 CRITICAL misconfigurations |
+| Compute and network hardening | IMDSv2 enforced (`http_tokens = "required"`, `hop_limit = 2`), AWS SSM Session Manager (no SSH port 22), `map_public_ip_on_launch = false`, Free S3 Gateway VPC Endpoint, TLS-only S3 policy | Defined in `infra/modules/aws-demo-k3s/` and `infra/modules/aws-vpc/` |
+| Zero-waste enforcement | Nightly `00:00 IST` (`demo-aws-autodestroy.yml`), daily `00:30 IST` AWS Lambda Hygiene Janitor (`airgapvault-hygiene-janitor`), weekly `drift-check.yml`, `$0.01` AWS Budget | Keyless OIDC auto-destroy Run `50653407473` finished in 28s with `0` unattached EBS volumes, `0` unassociated EIPs, and `0` active Layer 2 EC2 instances |
 
 ## Failure-mode testing
 
-I tested AirGapVault against both healthy and adversarial restore scenarios before tearing down Layer 2:
+AirGapVault was tested against both healthy and corrupted restore scenarios before tearing down Layer 2:
 
 1. Healthy end-to-end DR drill (`PASSED`):
    * `backup-worker` ran `pg_dump`, encrypted the payload with `age`, uploaded it to S3 Object Lock and Azure Blob Storage (`vault-backups`), and wrote the expected SHA-256 digest.
-   * `restore-verifier` pulled the encrypted object from Azure Blob Storage and validated the SHA-256 checksum. It decrypted and restored into an ephemeral `postgres:17-alpine` sidecar `initContainer`, passed the SQL row/schema checks, recorded the RTO in DynamoDB, and shipped metrics through Prometheus Agent (`remote_write`) to Grafana Cloud.
+   * `restore-verifier` pulled the encrypted object from Azure Blob Storage, verified the SHA-256 checksum, decrypted and restored into an ephemeral `postgres:17-alpine` sidecar `initContainer`, passed SQL row and schema checks, recorded the RTO in DynamoDB, and shipped metrics through Prometheus Agent (`remote_write`) to Grafana Cloud.
 2. Simulated corrupted backup drill (`restore-drill-corrupt-2`, `PASSED`):
-   * I uploaded a tampered ciphertext blob to simulate bit-rot or storage-level corruption.
-   * `restore-verifier` caught `Ciphertext SHA-256 mismatch!` and failed the Kubernetes verification job cleanly, with no partial restore attempted. It exported the failure state to Grafana Cloud, which sent a real critical email alert through the Terraform-managed `AirGapVault DR Alerts` rule group.
+   * A tampered ciphertext blob was uploaded to simulate bit-rot or storage corruption.
+   * `restore-verifier` caught `Ciphertext SHA-256 mismatch!` and failed the Kubernetes verification job without attempting a partial restore. It exported the failure metric to Grafana Cloud, which sent a critical email alert through the Terraform-managed `AirGapVault DR Alerts` rule group.
 
 ## Screenshots
 
 ### 1. Always-on Azure Container Apps Recovery Readiness UI (`$0.00/mo`)
-![Azure Container Apps Recovery Readiness UI](docs/images/azure-recovery-ui.png)
+
 
 ### 2. Grafana Cloud DR SLA & Restore Verification dashboard
-![Grafana Cloud DR SLA Dashboard](docs/images/grafana-dr-sla-dashboard.jpg)
+
 
 ### 3. Infracost FinOps benchmark on PR #1 (`$395.85/mo` prod EKS vs. `$0.00` idle)
-![Infracost PR #1 Cost Comparison](docs/images/infracost-pr1-diff.png)
 
-<!-- Optional: uncomment once you add a screenshot of the corrupted-backup critical alert email
+
+&lt;!-- Optional: uncomment once you add a screenshot of the corrupted-backup critical alert email
 ### 4. Corrupted backup drill: critical alert email (`Ciphertext SHA-256 mismatch!`)
-![Grafana Corrupted Backup Critical Alert](docs/images/grafana-corrupt-alert.png)
--->
+
+--&gt;
 
 ## Repository structure
 
 ```text
 airgapvault/
-├── PROJECT_SPEC.md                     # Locked architectural rules, regions & cost guardrails
-├── README.md                           # Architecture, ADRs, FinOps benchmark & demo runbook
+├── README.md                           # Architecture, ADRs, FinOps benchmark & setup guide
 ├── docs/images/                        # Architecture diagram & verification screenshots
 ├── infra/
 │   ├── 01-foundation/                  # Layer 1: Always-on $0.00/mo (AWS + Azure + Grafana Cloud)
@@ -176,7 +176,8 @@ airgapvault/
 │   └── airgapvault/                    # Umbrella Helm chart (RBAC, CronJobs, Prometheus Agent)
 ├── scripts/
 │   ├── demo-up.sh                      # SSM-based Layer 2 bring-up (runtime age key + 2h SAS token)
-│   └── destroy.sh                      # Safe teardown (clears Governance objects + zero-waste audit)
+│   ├── destroy.sh                      # Safe teardown (clears Governance objects + zero-waste audit)
+│   └── grafana-remote-write.example.sh # Optional Grafana Cloud remote_write env template
 └── .github/
     └── workflows/
         ├── ci-validate-security.yml    # fmt/validate, tflint, Checkov, Trivy v0.36.0, Infracost diff
@@ -186,25 +187,25 @@ airgapvault/
         └── drift-check.yml             # Weekly terraform plan -detailed-exitcode on 01-foundation
 ```
 
-## Deploy & test in your own cloud accounts (Quickstart)
+## Deploy and test in your own cloud accounts
 
-Anyone can fork or clone AirGapVault, supply their own AWS, Azure, Grafana Cloud, and HCP Terraform credentials, and run the full multi-cloud backup and restore-verification pipeline at `$0.00/mo` idle (`~$0.05 to $0.07` for a 2-hour live test).
+You can fork or clone AirGapVault, enter your own AWS, Azure, Grafana Cloud, and HCP Terraform credentials, and run the full backup and restore-verification pipeline at `$0.00/mo` idle (`~$0.05 to $0.07` for a 2-hour test).
 
 ### Prerequisites
-* **Accounts (Free / Pay-as-you-go):** AWS account (`ap-south-1`), Microsoft Azure subscription (`centralindia`), HCP Terraform free account (or local Terraform state), and optional Grafana Cloud Free Tier stack.
-* **Local CLIs:** `git`, `terraform >= 1.10`, `aws` CLI v2, `az` CLI, `gh` CLI (GitHub CLI), and Git Bash or WSL (on Windows 11).
+* Cloud accounts: AWS (`ap-south-1`), Microsoft Azure (`centralindia`), HCP Terraform free account (or local Terraform state), and an optional Grafana Cloud Free Tier stack.
+* Local CLIs: `git`, `terraform >= 1.10`, `aws` CLI v2, `az` CLI, `gh` CLI, and Git Bash or WSL on Windows 11.
 
-### 1. Fork, clone, and point Terraform to your own state backend
+### 1. Fork, clone, and point Terraform to your state backend
 ```powershell
 git clone https://github.com/<your-github-username>/airgapvault.git
 cd airgapvault
 ```
-Update the HCP Terraform organization name (`organization = "airgapvault"`) to your own HCP Terraform organization (with workspaces `01-foundation` and `02-aws-demo` set to **Local** execution mode and remote state sharing enabled) in:
+Change `organization = "airgapvault"` to your own HCP Terraform organization (with workspaces `01-foundation` and `02-aws-demo` set to Local execution mode and remote state sharing enabled) in:
 * `infra/01-foundation/versions.tf`
 * `infra/02-aws-demo/versions.tf`
 * `infra/02-aws-demo/data.tf`
 
-*(Alternatively, remove the `cloud {}` blocks to use local Terraform state or an S3 backend with `use_lockfile = true`.)*
+You can also remove the `cloud {}` blocks to use local Terraform state or an S3 backend with `use_lockfile = true`.
 
 ### 2. Authenticate your CLIs
 ```powershell
@@ -213,24 +214,24 @@ az login               # Select your target Azure subscription
 terraform login        # Only needed if using HCP Terraform
 ```
 
-### 3. Configure Layer 1 with your own credentials (`$0.00/mo`)
-Copy the example variable file (the `.tfvars` copy is git-ignored) and fill in your own `azure_subscription_id`, `alert_email`, `github_repo`, and optional Grafana Cloud settings:
+### 3. Configure and deploy Layer 1 (`$0.00/mo`)
+Copy the example variable file (the `.tfvars` copy is git-ignored) and fill in your `azure_subscription_id`, `alert_email`, `github_repo`, and optional Grafana Cloud values:
 
 ```powershell
 Copy-Item infra\01-foundation\terraform.tfvars.example infra\01-foundation\terraform.tfvars
 ```
 
-Deploy Layer 1 (always-on AWS VPC, OIDC IAM roles, DynamoDB, Lambda Hygiene Janitor, Azure Blob Vault, and 24/7 Azure Container Apps UI):
+Deploy Layer 1 (AWS VPC, OIDC IAM roles, DynamoDB, Lambda Hygiene Janitor, Azure Blob Vault, and 24/7 Azure Container Apps UI):
 
 ```powershell
 terraform -chdir=infra/01-foundation init
 terraform -chdir=infra/01-foundation apply
 ```
 
-Note the outputs (`github_oidc_plan_role_arn`, `github_oidc_demo_deploy_role_arn`, and `azure_container_app_url`) — your own 24/7 Recovery Readiness UI is now live.
+Record `github_oidc_plan_role_arn`, `github_oidc_demo_deploy_role_arn`, and `azure_container_app_url` from the output. Your 24/7 Recovery Readiness UI is now live.
 
-### 4. Configure your GitHub Actions variables & secrets (keyless OIDC)
-In your fork's **Settings → Secrets and variables → Actions**, add:
+### 4. Configure GitHub Actions variables and secrets
+In your fork's Settings -> Secrets and variables -> Actions, add:
 
 | Type | Name | Value |
 | :--- | :--- | :--- |
@@ -239,39 +240,39 @@ In your fork's **Settings → Secrets and variables → Actions**, add:
 | Variable | `AWS_OIDC_DEMO_DEPLOY_ROLE_ARN` | `github_oidc_demo_deploy_role_arn` from Step 3 |
 | Variable | `ALERT_EMAIL` | Your alert email address |
 | Secret | `TF_API_TOKEN` | Your HCP Terraform API token |
-| Secret | `INFRACOST_API_KEY` | *(Optional)* Free Infracost CLI key for PR cost diffs |
-| Variables | `AZURE_CLIENT_ID`, `AZURE_TENANT_ID`, `AZURE_SUBSCRIPTION_ID` | *(Optional)* Entra ID OIDC app for running Helm SAS minting inside GitHub Actions |
+| Secret | `INFRACOST_API_KEY` | Optional free Infracost CLI key for PR cost diffs |
+| Variables | `AZURE_CLIENT_ID`, `AZURE_TENANT_ID`, `AZURE_SUBSCRIPTION_ID` | Optional Entra ID OIDC app for minting Azure SAS tokens in GitHub Actions |
 
-### 5. Deploy Layer 2 and run an end-to-end backup & restore test
+### 5. Deploy Layer 2 and run an end-to-end test
 In Git Bash or WSL (optionally export your Grafana Cloud `remote_write` variables from `scripts/grafana-remote-write.example.sh` first):
 
 ```bash
 bash scripts/demo-up.sh
 ```
 
-Then follow **Minute 6 to 10** below to trigger `airgapvault-backup-worker` and `airgapvault-restore-verifier` over AWS SSM and watch the verified RTO appear in your Azure UI and Grafana Cloud dashboard.
+Then follow Step 3 of the live walkthrough below to trigger `airgapvault-backup-worker` and `airgapvault-restore-verifier` over AWS SSM.
 
 ### 6. Clean teardown (`$0.00/mo`)
 ```bash
-# Tear down ephemeral Layer 2 compute & verify 0 orphaned EBS volumes / EIPs
+# Tear down ephemeral Layer 2 compute and verify 0 orphaned EBS volumes or EIPs
 bash scripts/destroy.sh
 
 # Optional: remove Layer 1 completely when finished evaluating
 terraform -chdir=infra/01-foundation destroy
 ```
 
-## 15-minute live demo runbook (Windows 11 / PowerShell)
+## Live demo walkthrough (Windows 11 / PowerShell)
 
-This is a timeboxed walkthrough for running a live end-to-end multi-cloud backup and restore drill. The whole run costs less than `$0.07`.
+Running a full end-to-end backup, restore verification, and teardown costs less than `$0.07`.
 
-### Minute 0 to 2: always-on `$0.00` control plane and architecture
-1. Open the live Recovery Readiness UI:
+### 1. Inspect the always-on `$0.00` control plane
+1. Open the Recovery Readiness UI:
    `https://ca-airgapvault-ui.wittysky-9026b050.centralindia.azurecontainerapps.io`
-2. Point out that it loads straight from Azure Container Apps (`min_replicas = 0`), shows historical DynamoDB DR audit records through the authenticated AWS Lambda Function URL, and shows the AWS compute stack hibernated at `$0.00/mo`.
-3. Open the Grafana Cloud DR SLA Dashboard (`https://cordialjuniper2040.grafana.net/d/airgapvault-dr-sla/airgapvault-dr-sla-and-restore-verification`) to show the Terraform-managed observability.
+2. It loads from Azure Container Apps (`min_replicas = 0`), reads historical DynamoDB DR audit records through the authenticated AWS Lambda Function URL, and shows the AWS compute stack hibernated at `$0.00/mo`.
+3. Open the Grafana Cloud DR SLA Dashboard (`https://cordialjuniper2040.grafana.net/d/airgapvault-dr-sla/airgapvault-dr-sla-and-restore-verification`) to inspect the Terraform-managed dashboard and alert rules.
 
-### Minute 2 to 6: provision ephemeral Layer 2 (`infra/02-aws-demo`)
-> **Note:** Run `./scripts/demo-up.sh` locally in Git Bash / WSL for the full end-to-end Terraform + 2-hour Azure Blob SAS + Helm deployment. Running `demo-aws-up.yml` in GitHub Actions provisions Layer 2 Terraform immediately, and also runs the Helm deployment automatically once the optional Azure OIDC repo variables (`AZURE_CLIENT_ID`, `AZURE_TENANT_ID`, `AZURE_SUBSCRIPTION_ID`) are configured.
+### 2. Provision ephemeral Layer 2 (`infra/02-aws-demo`)
+> Run `./scripts/demo-up.sh` locally in Git Bash or WSL for the full Terraform + 2-hour Azure Blob SAS + Helm deployment. Running `demo-aws-up.yml` in GitHub Actions applies Layer 2 Terraform immediately and also runs the Helm step once the optional Azure OIDC repo variables (`AZURE_CLIENT_ID`, `AZURE_TENANT_ID`, `AZURE_SUBSCRIPTION_ID`) are configured.
 
 ```powershell
 # Option A: Full local bring-up (Terraform + Azure SAS + Helm over SSM) in Git Bash / WSL
@@ -281,7 +282,7 @@ bash scripts/demo-up.sh
 gh workflow run demo-aws-up.yml --ref main
 gh run watch
 
-# Verify the ephemeral EC2 instance is online via SSM (zero SSH port 22)
+# Verify the ephemeral EC2 instance is online via SSM (no SSH port 22)
 aws ec2 describe-instances `
   --region ap-south-1 `
   --filters "Name=tag:Project,Values=AirGapVault" "Name=instance-state-name,Values=running" `
@@ -289,8 +290,8 @@ aws ec2 describe-instances `
   --output table
 ```
 
-### Minute 6 to 10: live cross-cloud backup and Kubernetes restore verification
-Connect over AWS SSM Session Manager (no bastion host, no SSH keys) and trigger a manual backup + restore drill:
+### 3. Run a cross-cloud backup and Kubernetes restore verification
+Connect over AWS SSM Session Manager (no bastion host, no SSH keys) and trigger a manual backup and restore drill:
 
 ```powershell
 # Start an SSM session to the k3s node (replace <INSTANCE_ID> from the step above)
@@ -308,16 +309,16 @@ sudo kubectl -n airgapvault create job --from=cronjob/airgapvault-restore-verifi
 sudo kubectl -n airgapvault logs -f job/manual-restore-demo
 ```
 
-Refresh the Azure Recovery Readiness UI and the Grafana Cloud Dashboard to show the newly recorded RTO and verified checksum status.
+Refresh the Azure Recovery Readiness UI and the Grafana Cloud Dashboard to confirm the new RTO and checksum verification status.
 
-### Minute 10 to 12: security, failure-mode and FinOps evidence
-1. Open [PR #1](https://github.com/nashadpk/airgapvault/pull/1) and point to:
-   * `7/7` green security gates (Checkov, Trivy `v0.36.0` with `0` CRITICAL CVEs/misconfigs).
-   * The automated Infracost comment, which compares the `$0.00/mo` foundation and `~$0.05 to $0.07` ephemeral demo against the `$395.85/mo` Multi-AZ EKS benchmark (`>99%` FinOps savings).
-2. Walk through the corrupted backup drill (`Ciphertext SHA-256 mismatch!`) and the Grafana critical alert email it triggered.
+### 4. Review security, failure-mode, and FinOps evidence
+1. Open [PR #1](https://github.com/nashadpk/airgapvault/pull/1) to review:
+   * `7/7` passing security gates (Checkov, Trivy `v0.36.0` with `0` CRITICAL CVEs or misconfigurations).
+   * The Infracost comment comparing the `$0.00/mo` foundation and `~$0.05 to $0.07` ephemeral demo against the `$395.85/mo` Multi-AZ EKS benchmark (`>99%` FinOps savings).
+2. Review the corrupted backup drill (`Ciphertext SHA-256 mismatch!`) and the Grafana critical alert email it triggered.
 
-### Minute 12 to 15: zero-waste teardown via the keyless OIDC kill-switch
-Tear down Layer 2 live and confirm no billable AWS resources are left:
+### 5. Tear down Layer 2 via keyless OIDC
+Tear down Layer 2 and confirm no billable AWS resources remain:
 
 ```powershell
 # Trigger keyless OIDC auto-destroy workflow (same kill-switch that runs nightly at 00:00 IST)
@@ -329,4 +330,4 @@ aws ec2 describe-volumes --region ap-south-1 --filters "Name=status,Values=avail
 aws ec2 describe-addresses --region ap-south-1 --query "Addresses[?AssociationId==null].AllocationId"
 ```
 
-Both checks should return `[]`. Idle cost is back to `$0.00/mo`, and the Azure Container Apps UI stays live 24/7.
+Both checks should return `[]`. Idle cost returns to `$0.00/mo`, while the Azure Container Apps UI stays live 24/7.
