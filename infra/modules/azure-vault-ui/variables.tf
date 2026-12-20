@@ -69,3 +69,14 @@ variable "azure_budget_start_date" {
   default     = "2026-12-01T00:00:00Z"
   description = "RFC3339 first-of-month start date for the Azure Consumption Budget."
 }
+
+variable "audit_api_url" {
+  type        = string
+  description = "HTTPS Lambda Function URL of airgapvault-audit-reader."
+}
+
+variable "audit_api_token" {
+  type        = string
+  sensitive   = true
+  description = "Read-only shared token stored as an Azure Container App secret for X-Audit-Token."
+}

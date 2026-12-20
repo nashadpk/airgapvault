@@ -56,6 +56,11 @@ output "lambda_function_name" {
   value = module.aws_hygiene_janitor.lambda_function_name
 }
 
+output "aws_audit_reader_url" {
+  value       = module.aws_hygiene_janitor.audit_reader_url
+  description = "Read-only AWS Lambda Function URL consumed by Azure Container Apps UI."
+}
+
 # --- Azure Vault & Container App ---
 output "azure_resource_group_name" {
   value = module.azure_vault_ui.resource_group_name

@@ -81,12 +81,12 @@ variable "azure_budget_start_date" {
 
 variable "ui_container_image" {
   type        = string
-  default     = "mcr.microsoft.com/azuredocs/containerapps-helloworld:latest"
-  description = "Container image for the Azure Container App (updated in Phase 2)."
+  default     = "ghcr.io/nashadpk/airgapvault-api-ui:v2.0.0"
+  description = "Container image for the Azure Container App (Phase 2 Recovery Readiness UI)."
 }
 
 variable "ui_target_port" {
   type        = number
-  default     = 80
-  description = "Target ingress port for the Azure Container App (8000 in Phase 2)."
+  default     = 8000
+  description = "Target ingress port for the Azure Container App (FastAPI on 8000)."
 }

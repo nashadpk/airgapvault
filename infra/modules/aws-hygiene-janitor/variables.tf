@@ -13,6 +13,17 @@ variable "lambda_source_path" {
   description = "Filesystem path to app/lambda-janitor/handler.py."
 }
 
+variable "audit_reader_source_path" {
+  type        = string
+  description = "Filesystem path to app/lambda-janitor/audit_reader.py."
+}
+
+variable "audit_api_token" {
+  type        = string
+  sensitive   = true
+  description = "Shared read-only token verified via X-Audit-Token header by airgapvault-audit-reader."
+}
+
 variable "stale_snapshot_days" {
   type        = number
   default     = 7

@@ -1,0 +1,348 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>AirGapVault v2 — Recovery Readiness Console</title>
+  <style>
+    :root {
+      --bg: #0b1120;
+      --card: #111827;
+      --border: #1f2937;
+      --text: #e5e7eb;
+      --muted: #9ca3af;
+      --ok: #10b981;
+      --warn: #f59e0b;
+      --err: #ef4444;
+      --accent: #38bdf8;
+    }
+    * { box-sizing: border-box; margin: 0; padding: 0; }
+    body {
+      font-family: system-ui, -apple-system, Segoe UI, Roboto, sans-serif;
+      background: var(--bg);
+      color: var(--text);
+      line-height: 1.5;
+      padding: 24px;
+    }
+    .container { max-width: 1120px; margin: 0 auto; }
+    header {
+      display: flex; flex-wrap: wrap; justify-content: space-between;
+      align-items: center; gap: 16px; margin-bottom: 24px;
+      padding-bottom: 16px; border-bottom: 1px solid var(--border);
+    }
+    h1 { font-size: 1.5rem; font-weight: 700; letter-spacing: -0.02em; }
+    .subtitle { color: var(--muted); font-size: 0.9rem; margin-top: 2px; }
+    .controls { display: flex; align-items: center; gap: 12px; }
+    .pill {
+      display: inline-flex; align-items: center; gap: 8px;
+      padding: 6px 12px; border-radius: 999px; font-size: 0.82rem; font-weight: 600;
+      background: #1e293b; border: 1px solid var(--border);
+    }
+    .dot { width: 8px; height: 8px; border-radius: 50%; background: var(--muted); }
+    .dot.ok { background: var(--ok); }
+    .dot.warn { background: var(--warn); }
+    .dot.err { background: var(--err); }
+    button {
+      background: #1d4ed8; color: #fff; border: none; border-radius: 8px;
+      padding: 8px 14px; font-size: 0.85rem; font-weight: 600; cursor: pointer;
+    }
+    button:hover { background: #2563eb; }
+    .grid {
+      display: grid; grid-template-columns: repeat(auto-fit, minmax(230px, 1fr));
+      gap: 16px; margin-bottom: 24px;
+    }
+    .card {
+      background: var(--card); border: 1px solid var(--border);
+      border-radius: 12px; padding: 18px;
+    }
+    .card-label { font-size: 0.78rem; text-transform: uppercase; letter-spacing: 0.05em; color: var(--muted); }
+    .card-value { font-size: 1.45rem; font-weight: 700; margin-top: 6px; }
+    .card-sub { font-size: 0.82rem; color: var(--muted); margin-top: 4px; }
+    .section { margin-bottom: 24px; }
+    .section h2 { font-size: 1.05rem; margin-bottom: 12px; color: var(--accent); }
+    .table-wrap { overflow-x: auto; background: var(--card); border: 1px solid var(--border); border-radius: 12px; }
+    table { width: 100%; border-collapse: collapse; font-size: 0.86rem; }
+    th, td { text-align: left; padding: 12px 14px; border-bottom: 1px solid var(--border); }
+    th { color: var(--muted); font-weight: 600; font-size: 0.78rem; text-transform: uppercase; }
+    tr:last-child td { border-bottom: none; }
+    .badge {
+      display: inline-block; padding: 2px 8px; border-radius: 6px;
+      font-size: 0.75rem; font-weight: 700;
+    }
+    .badge-ok { background: rgba(16, 185, 129, 0.16); color: #34d399; }
+    .badge-warn { background: rgba(245, 158, 11, 0.16); color: #fbbf24; }
+    .badge-err { background: rgba(239, 68, 68, 0.16); color: #f87171; }
+    .badge-info { background: rgba(56, 189, 248, 0.16); color: #38bdf8; }
+    .mono { font-family: ui-monospace, SFMono-Regular, Menlo, monospace; font-size: 0.8rem; }
+    footer {
+      margin-top: 28px; padding-top: 14px; border-top: 1px solid var(--border);
+      color: var(--muted); font-size: 0.8rem; display: flex; justify-content: space-between; flex-wrap: wrap; gap: 8px;
+    }
+  </style>
+</head>
+<body>
+  <div class="container">
+    <header>
+      <div>
+        <h1>AirGapVault v2 — Recovery Readiness</h1>
+        <p class="subtitle">Multi-Cloud 3-2-1-1-0 Backup Verification &bull; AWS (ap-south-1) &harr; Azure (centralindia)</p>
+      </div>
+      <div class="controls">
+        <span class="pill" id="aws-pill">
+          <span class="dot warn" id="aws-dot"></span>
+          <span id="aws-pill-text">AWS Stack: Loading...</span>
+        </span>
+        <button id="refresh-btn" type="button">Refresh</button>
+      </div>
+    </header>
+
+    <div class="grid">
+      <div class="card">
+        <div class="card-label">AWS Demo Compute</div>
+        <div class="card-value" id="kpi-aws">--</div>
+        <div class="card-sub" id="kpi-aws-sub">Checking status...</div>
+      </div>
+      <div class="card">
+        <div class="card-label">Last DR Restore Drill</div>
+        <div class="card-value" id="kpi-dr">--</div>
+        <div class="card-sub" id="kpi-dr-sub">Awaiting first Phase 3 drill</div>
+      </div>
+      <div class="card">
+        <div class="card-label">Azure Immutable Vault</div>
+        <div class="card-value" id="kpi-vault">--</div>
+        <div class="card-sub" id="kpi-vault-sub">Connecting via Managed Identity...</div>
+      </div>
+      <div class="card">
+        <div class="card-label">AWS Cost Hygiene Janitor</div>
+        <div class="card-value" id="kpi-hygiene">--</div>
+        <div class="card-sub" id="kpi-hygiene-sub">Reading DynamoDB bridge...</div>
+      </div>
+    </div>
+
+    <div class="section">
+      <h2>Multi-Cloud Audit Trail (AWS DynamoDB via Read-Only Lambda Bridge)</h2>
+      <div class="table-wrap">
+        <table>
+          <thead>
+            <tr>
+              <th>Timestamp (UTC)</th>
+              <th>Type</th>
+              <th>Status</th>
+              <th>Key Metrics / Details</th>
+            </tr>
+          </thead>
+          <tbody id="audit-tbody">
+            <tr><td colspan="4" style="color: var(--muted);">Loading audit history...</td></tr>
+          </tbody>
+        </table>
+      </div>
+    </div>
+
+    <div class="section">
+      <h2>Encrypted Backup Objects (Azure Blob Storage — vault-backups)</h2>
+      <div class="table-wrap">
+        <table>
+          <thead>
+            <tr>
+              <th>Blob Object</th>
+              <th>Size</th>
+              <th>Last Modified (UTC)</th>
+              <th>Encryption / Checksum</th>
+            </tr>
+          </thead>
+          <tbody id="vault-tbody">
+            <tr><td colspan="4" style="color: var(--muted);">Loading Azure Blob vault...</td></tr>
+          </tbody>
+        </table>
+      </div>
+    </div>
+
+    <footer>
+      <span>Zero static AWS keys in Azure &bull; Azure Container Apps Consumption (min_replicas = 0)</span>
+      <span id="last-updated">Last refreshed: --</span>
+    </footer>
+  </div>
+
+  <script>
+    function formatBytes(bytes) {
+      if (bytes === null || bytes === undefined) return "--";
+      if (bytes < 1024) return bytes + " B";
+      if (bytes < 1048576) return (bytes / 1024).toFixed(1) + " KB";
+      return (bytes / 1048576).toFixed(2) + " MB";
+    }
+
+    function shortTs(ts) {
+      if (!ts) return "--";
+      return String(ts).replace("T", " ").slice(0, 19);
+    }
+
+    function createBadge(text, cls) {
+      const span = document.createElement("span");
+      span.className = "badge " + cls;
+      span.textContent = text;
+      return span;
+    }
+
+    function renderAuditRows(audit) {
+      const tbody = document.getElementById("audit-tbody");
+      tbody.replaceChildren();
+
+      if (!audit.connected) {
+        const tr = document.createElement("tr");
+        const td = document.createElement("td");
+        td.colSpan = 4;
+        td.style.color = "var(--warn)";
+        td.textContent = audit.note || "Audit bridge unavailable.";
+        tr.appendChild(td);
+        tbody.appendChild(tr);
+        return;
+      }
+
+      if (!audit.items || audit.items.length === 0) {
+        const tr = document.createElement("tr");
+        const td = document.createElement("td");
+        td.colSpan = 4;
+        td.style.color = "var(--muted)";
+        td.textContent = "No audit records found in DynamoDB yet.";
+        tr.appendChild(td);
+        tbody.appendChild(tr);
+        return;
+      }
+
+      audit.items.forEach((item) => {
+        const tr = document.createElement("tr");
+
+        const tdTs = document.createElement("td");
+        tdTs.className = "mono";
+        tdTs.textContent = shortTs(item.timestamp || item.sk);
+
+        const tdType = document.createElement("td");
+        const pk = String(item.pk || "EVENT");
+        tdType.appendChild(createBadge(pk, pk.startsWith("DR#") ? "badge-info" : "badge-warn"));
+
+        const tdStatus = document.createElement("td");
+        const st = String(item.status || "UNKNOWN").toUpperCase();
+        const stCls = (st === "CLEAN" || st === "VERIFIED" || st === "PASSED")
+          ? "badge-ok"
+          : (st === "FAILED" || st === "ERROR" ? "badge-err" : "badge-warn");
+        tdStatus.appendChild(createBadge(st, stCls));
+
+        const tdDetails = document.createElement("td");
+        if (pk.startsWith("DR#")) {
+          const parts = [];
+          if (item.rto_seconds !== undefined) parts.push("RTO: " + item.rto_seconds + "s");
+          if (item.verified_rows !== undefined) parts.push("Rows: " + item.verified_rows);
+          if (item.backup_file) parts.push("File: " + item.backup_file);
+          if (item.error) parts.push("Error: " + item.error);
+          tdDetails.textContent = parts.join(" | ") || (item.message || "--");
+        } else {
+          const findings = item.total_findings ?? 0;
+          const notified = item.notified ? "SNS sent" : "No alert";
+          tdDetails.textContent = "Findings: " + findings + " | " + notified;
+        }
+
+        tr.append(tdTs, tdType, tdStatus, tdDetails);
+        tbody.appendChild(tr);
+      });
+    }
+
+    function renderVaultRows(vault) {
+      const tbody = document.getElementById("vault-tbody");
+      tbody.replaceChildren();
+
+      if (!vault.connected) {
+        const tr = document.createElement("tr");
+        const td = document.createElement("td");
+        td.colSpan = 4;
+        td.style.color = "var(--warn)";
+        td.textContent = vault.note || "Vault storage unavailable.";
+        tr.appendChild(td);
+        tbody.appendChild(tr);
+        return;
+      }
+
+      if (!vault.objects || vault.objects.length === 0) {
+        const tr = document.createElement("tr");
+        const td = document.createElement("td");
+        td.colSpan = 4;
+        td.style.color = "var(--muted)";
+        td.textContent = "Vault container is empty. Run a Phase 3 backup drill to populate encrypted backups.";
+        tr.appendChild(td);
+        tbody.appendChild(tr);
+        return;
+      }
+
+      vault.objects.forEach((obj) => {
+        const tr = document.createElement("tr");
+        const tdName = document.createElement("td");
+        tdName.className = "mono";
+        tdName.textContent = obj.name;
+
+        const tdSize = document.createElement("td");
+        tdSize.textContent = formatBytes(obj.size_bytes);
+
+        const tdMod = document.createElement("td");
+        tdMod.className = "mono";
+        tdMod.textContent = shortTs(obj.last_modified);
+
+        const tdMeta = document.createElement("td");
+        const sha = obj.metadata && obj.metadata.sha256 ? obj.metadata.sha256.slice(0, 12) + "..." : "--";
+        const enc = obj.metadata && obj.metadata.encrypted ? obj.metadata.encrypted : "blob";
+        tdMeta.className = "mono";
+        tdMeta.textContent = enc + " | sha256:" + sha;
+
+        tr.append(tdName, tdSize, tdMod, tdMeta);
+        tbody.appendChild(tr);
+      });
+    }
+
+    async function loadDashboard() {
+      try {
+        const res = await fetch("/api/overview", { cache: "no-store" });
+        const data = await res.json();
+
+        const awsState = data.aws_stack?.state || "Hibernated";
+        document.getElementById("aws-pill-text").textContent = "AWS Stack: " + awsState;
+        document.getElementById("aws-dot").className = "dot " + (awsState === "Active" ? "ok" : "warn");
+        document.getElementById("kpi-aws").textContent = awsState;
+        document.getElementById("kpi-aws-sub").textContent = data.aws_stack?.reason || "";
+
+        const dr = data.audit?.latest_dr;
+        if (dr) {
+          document.getElementById("kpi-dr").textContent = dr.status + " (" + (dr.rto_seconds ?? "--") + "s)";
+          document.getElementById("kpi-dr-sub").textContent = "Verified " + shortTs(dr.timestamp || dr.sk);
+        } else {
+          document.getElementById("kpi-dr").textContent = "Pending";
+          document.getElementById("kpi-dr-sub").textContent = "No DR#VERIFY drill logged yet";
+        }
+
+        const vault = data.vault || {};
+        document.getElementById("kpi-vault").textContent = vault.connected ? (vault.count + " object(s)") : "Offline";
+        document.getElementById("kpi-vault-sub").textContent = vault.connected
+          ? (vault.account + " / " + vault.container)
+          : (vault.note || "Unavailable");
+
+        const hyg = data.audit?.latest_hygiene;
+        if (hyg) {
+          document.getElementById("kpi-hygiene").textContent = hyg.status || "CLEAN";
+          document.getElementById("kpi-hygiene-sub").textContent =
+            "Findings: " + (hyg.total_findings ?? 0) + " (" + shortTs(hyg.timestamp || hyg.sk) + ")";
+        } else {
+          document.getElementById("kpi-hygiene").textContent = data.audit?.connected ? "No Scans" : "Offline";
+          document.getElementById("kpi-hygiene-sub").textContent = data.audit?.note || "Waiting for scan";
+        }
+
+        renderAuditRows(data.audit || {});
+        renderVaultRows(vault);
+        document.getElementById("last-updated").textContent = "Last refreshed: " + shortTs(data.timestamp) + " UTC";
+      } catch (err) {
+        document.getElementById("aws-pill-text").textContent = "API Error";
+        document.getElementById("aws-dot").className = "dot err";
+      }
+    }
+
+    document.getElementById("refresh-btn").addEventListener("click", loadDashboard);
+    loadDashboard();
+  </script>
+</body>
+</html>

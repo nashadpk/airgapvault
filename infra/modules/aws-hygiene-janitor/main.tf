@@ -168,3 +168,93 @@ resource "aws_lambda_permission" "allow_eventbridge" {
   principal     = "events.amazonaws.com"
   source_arn    = aws_cloudwatch_event_rule.daily_scan.arn
 }
+
+# ==============================================================================
+# Cross-Cloud Read-Only Audit Bridge (Phase 2 — Option A, $0.00 Always Free)
+# Lets Azure Container Apps read sanitized DynamoDB records with 0 AWS keys.
+# ==============================================================================
+
+resource "aws_cloudwatch_log_group" "audit_reader" {
+  name              = "/aws/lambda/${var.project_name}-audit-reader"
+  retention_in_days = 7
+
+  tags = {
+    Name = "${var.project_name}-audit-reader-logs"
+  }
+}
+
+resource "aws_iam_role" "audit_reader" {
+  name               = "${var.project_name}-audit-reader-role"
+  assume_role_policy = data.aws_iam_policy_document.lambda_assume.json
+}
+
+data "aws_iam_policy_document" "audit_reader_policy" {
+  statement {
+    sid    = "ReadOnlyAuditTable"
+    effect = "Allow"
+    actions = [
+      "dynamodb:Scan",
+      "dynamodb:Query"
+    ]
+    resources = [aws_dynamodb_table.audit.arn]
+  }
+
+  statement {
+    sid    = "WriteAuditReaderLogs"
+    effect = "Allow"
+    actions = [
+      "logs:CreateLogStream",
+      "logs:PutLogEvents"
+    ]
+    resources = ["${aws_cloudwatch_log_group.audit_reader.arn}:*"]
+  }
+}
+
+resource "aws_iam_role_policy" "audit_reader" {
+  name   = "${var.project_name}-audit-reader-policy"
+  role   = aws_iam_role.audit_reader.id
+  policy = data.aws_iam_policy_document.audit_reader_policy.json
+}
+
+data "archive_file" "audit_reader_zip" {
+  type        = "zip"
+  source_file = var.audit_reader_source_path
+  output_path = "${path.root}/.terraform/lambda_audit_reader.zip"
+}
+
+resource "aws_lambda_function" "audit_reader" {
+  function_name    = "${var.project_name}-audit-reader"
+  description      = "Read-only HTTPS bridge exposing sanitized DynamoDB DR & hygiene records to Azure UI"
+  role             = aws_iam_role.audit_reader.arn
+  handler          = "audit_reader.lambda_handler"
+  runtime          = "python3.12"
+  memory_size      = 128
+  timeout          = 10
+  filename         = data.archive_file.audit_reader_zip.output_path
+  source_code_hash = data.archive_file.audit_reader_zip.output_base64sha256
+
+  environment {
+    variables = {
+      DYNAMODB_TABLE_NAME = aws_dynamodb_table.audit.name
+      AUDIT_API_TOKEN     = var.audit_api_token
+    }
+  }
+
+  depends_on = [aws_cloudwatch_log_group.audit_reader]
+
+  tags = {
+    Name = "${var.project_name}-audit-reader"
+  }
+}
+
+resource "aws_lambda_function_url" "audit_reader" {
+  function_name      = aws_lambda_function.audit_reader.function_name
+  authorization_type = "NONE"
+}
+
+resource "aws_lambda_permission" "audit_reader_public_invoke" {
+  statement_id  = "FunctionURLInvokeAllowPublicAccess"
+  action        = "lambda:InvokeFunction"
+  function_name = aws_lambda_function.audit_reader.function_name
+  principal     = "*"
+}

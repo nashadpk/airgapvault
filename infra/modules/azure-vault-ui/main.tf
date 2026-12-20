@@ -59,6 +59,10 @@ resource "azurerm_container_app_environment" "this" {
   location            = azurerm_resource_group.this.location
   resource_group_name = azurerm_resource_group.this.name
   tags                = var.common_tags
+
+  lifecycle {
+    ignore_changes = [workload_profile]
+  }
 }
 
 # Scales to zero when idle (min_replicas = 0, 0.25 vCPU / 0.5 GiB -> Always Free grant)
@@ -74,6 +78,11 @@ resource "azurerm_container_app" "ui" {
     identity_ids = [azurerm_user_assigned_identity.ui.id]
   }
 
+  secret {
+    name  = "audit-api-token"
+    value = var.audit_api_token
+  }
+
   template {
     min_replicas = 0
     max_replicas = 1
@@ -87,6 +96,11 @@ resource "azurerm_container_app" "ui" {
       env {
         name  = "AZURE_STORAGE_ACCOUNT_NAME"
         value = azurerm_storage_account.vault.name
+      }
+
+      env {
+        name  = "AZURE_STORAGE_CONTAINER_NAME"
+        value = azurerm_storage_container.vault.name
       }
 
       env {
@@ -108,6 +122,16 @@ resource "azurerm_container_app" "ui" {
         name  = "DYNAMODB_TABLE_NAME"
         value = var.dynamodb_table_name
       }
+
+      env {
+        name  = "AUDIT_API_URL"
+        value = var.audit_api_url
+      }
+
+      env {
+        name        = "AUDIT_API_TOKEN"
+        secret_name = "audit-api-token"
+      }
     }
   }
 
@@ -119,6 +143,9 @@ resource "azurerm_container_app" "ui" {
       percentage      = 100
       latest_revision = true
     }
+  }
+  lifecycle {
+    ignore_changes = [workload_profile_name]
   }
 }
 

@@ -1,8 +1,8 @@
 # HANDOFF.md — AirGapVault v2
 
-**Last Updated:** 2026-12-19
-**Last Completed Phase:** Phase 1 — Layer 1 Foundation (`infra/01-foundation`) (`PASSED`)
-**Next Active Phase:** Phase 2 — Containerized App, Backup Worker & Restore Verifier (`app/`)
+**Last Updated:** 2026-12-20
+**Last Completed Phase:** Phase 2 — Containerized App, Backup Worker & Restore Verifier (`app/`) (`PASSED`)
+**Next Active Phase:** Phase 3 — Layer 2 Ephemeral AWS Demo & Helm (`infra/02-aws-demo` + `charts/airgapvault`)
 
 ---
 
@@ -10,9 +10,9 @@
 
 ### Phase 0 — Cloud & State Bootstrap (`PASSED`)
 * **Repository:** `https://github.com/nashadpk/airgapvault.git` (`main`, local path `C:\AirGapVault`)
-* **Windows CLIs Verified:** `git`, `terraform v1.17.3`, `aws-cli 2.37.9`, `az 2.94.1`, `gh 2.108.0`
+* **Windows CLIs Verified:** `git`, `terraform v1.17.3`, `aws-cli 2.37.9`, `az 2.94.1`, `gh 2.108.0`, `docker` (Docker Desktop + WSL 2)
 * **AWS (`ap-south-1` Mumbai):** Paid plan account authenticated as `airgap-bootstrap-admin`; Phase 0 `$0.01` Zero-Spend Budget active.
-* **Microsoft Azure (`centralindia` Pune):** `Azure subscription 1` authenticated via `az login`; resource providers registered (`Microsoft.Storage`, `Microsoft.App`, `Microsoft.ManagedIdentity`, `Microsoft.Consumption`).
+* **Microsoft Azure (`centralindia` Pune):** `Azure subscription 1` authenticated via `az login`; resource providers registered.
 * **HCP Terraform:** Organization `airgapvault`, workspaces `01-foundation` and `02-aws-demo` in **Local** execution mode with remote state sharing enabled.
 * **Grafana Cloud:** Free stack provisioned with `glsa_` Service Account token stored safely outside Git (wiring deferred to **Phase 4**).
 
@@ -26,7 +26,7 @@
   * Baseline Security Groups: `demo_k3s` (`sg-06b112fba7f85667c`), `private_db` (`sg-07d1b819605197bdc`)
   * GitHub OIDC IAM Roles: `arn:aws:iam::353452453998:role/airgapvault-gha-plan-ro` (RO), `arn:aws:iam::353452453998:role/airgapvault-gha-demo-deployer` (`main` branch only)
   * DynamoDB Table (`PROVISIONED` 5 RCU / 5 WCU): `airgapvault-dr-audit` (`arn:aws:dynamodb:ap-south-1:353452453998:table/airgapvault-dr-audit`)
-  * Hygiene Janitor Lambda: `airgapvault-hygiene-janitor` (EventBridge daily `00:30 IST`)
+  * Hygiene Janitor Lambda: `airgapvault-hygiene-janitor` (EventBridge daily `00:30 IST` — verified firing automatically on `2026-12-19T19:00:49Z`)
   * SNS Alert Topic: `arn:aws:sns:ap-south-1:353452453998:airgapvault-hygiene-alerts` (confirmed for `nashadpk02@gmail.com`)
 * **Verified Azure (`centralindia`) Outputs:**
   * Resource Group: `rg-airgapvault-foundation` (RG Consumption Budget active)
@@ -34,24 +34,40 @@
   * User-Assigned Managed Identity (`Storage Blob Data Reader`): client ID `e3932555-e316-427a-ac1b-a3823b4af3ac`
   * Azure Container App (Consumption, no Log Analytics workspace, `min_replicas = 0`, `0.25 vCPU / 0.5 GiB`): `https://ca-airgapvault-ui.wittysky-9026b050.centralindia.azurecontainerapps.io`
 
-### Phase 1 Verification Gate Evidence
-* `aws lambda invoke --function-name airgapvault-hygiene-janitor --payload file://payload.json` returned `StatusCode: 200`, `status: CLEAN`, `total_findings: 0`, `notified: true`.
-* `aws dynamodb scan --table-name airgapvault-dr-audit` confirmed `HYGIENE#SCAN` audit record (`2026-12-19T08:24:15.769722+00:00`) written cleanly.
-* SNS alert email delivered to `nashadpk02@gmail.com`.
-* `Invoke-WebRequest` against `https://ca-airgapvault-ui.wittysky-9026b050.centralindia.azurecontainerapps.io` returned `200 OK`; `az containerapp show` confirmed `status: Running` and Consumption scale-to-zero (`minReplicas: null`).
-* AWS Cost Explorer and Azure Cost Management both verified at **$0.00**.
+### Phase 2 — Containerized App, Backup Worker & Restore Verifier (`PASSED`)
+* **Created Application Artifacts:**
+  * `app/api-ui/` — FastAPI Recovery Readiness API + HTML/JS dashboard (`main.py`, `static/index.html`, `requirements.txt`, `Dockerfile`).
+  * `app/backup-worker/` — `pg_dump` + SHA-256 manifest + client-side `age` encryption + AWS S3 (`AES256`) / Azure Blob uploader (`backup.py`, `requirements.txt`, `Dockerfile`).
+  * `app/restore-verifier/` — Azure Blob download + SHA-256 integrity check + `age` decrypt + ephemeral PostgreSQL SQL row/schema verification + DynamoDB `DR#VERIFY` logger + Prometheus `:9101/metrics` exporter (`verify.py`, `requirements.txt`, `Dockerfile`).
+  * `app/lambda-janitor/audit_reader.py` — Read-only cross-cloud DynamoDB Lambda handler enforcing `X-Audit-Token` header auth.
+* **Published Public GHCR Packages (`ghcr.io/nashadpk/`):**
+  * `ghcr.io/nashadpk/airgapvault-api-ui:v2.0.0` (`:latest`)
+  * `ghcr.io/nashadpk/airgapvault-backup-worker:v2.0.0` (`:latest`)
+  * `ghcr.io/nashadpk/airgapvault-restore-verifier:v2.0.0` (`:latest`)
+* **Layer 1 Cross-Cloud Wiring (`infra/01-foundation`):**
+  * Added read-only AWS Lambda + Function URL (`airgapvault-audit-reader`): `https://vnyzmku73uodwxymcddqeer6c40bxcui.lambda-url.ap-south-1.on.aws/` (least-privilege `dynamodb:Scan`/`Query` only; `X-Audit-Token` generated by `random_password.audit_api_token` and stored as an Azure Container App secret — zero static AWS IAM keys in Azure).
+  * Added `aws_lambda_permission.audit_reader_public_invoke` (`lambda:InvokeFunction`) for AWS post-Oct-2025 Function URL requirement on `hashicorp/aws v5.100.0`.
+  * Swapped `ca-airgapvault-ui` in-place to `ghcr.io/nashadpk/airgapvault-api-ui:v2.0.0` on port `8000` (`min_replicas = 0`, `0.25 vCPU / 0.5 GiB`, no Log Analytics workspace) with `ignore_changes` on Azure's default `Consumption` workload profile.
+
+### Phase 2 Verification Gate Evidence
+* Local smoke tests passed: `backup-worker --dry-run` (SHA-256 + `age` encryption), `restore-verifier --self-test` (`age` encrypt/decrypt + SHA-256 round-trip), `api-ui` `/healthz` and `/api/status`.
+* Trivy scans passed across all 3 container images with **`CRITICAL: 0`** and `0` vulnerabilities across all app Python dependencies.
+* `terraform apply` completed with `0 destroyed` (`6 added, 1 changed` + `1 added` for Lambda invoke permission).
+* Direct unauthenticated request to `aws_audit_reader_url` returned HTTP **`401`** (verifying token enforcement).
+* Live Azure Container App `https://ca-airgapvault-ui.wittysky-9026b050.centralindia.azurecontainerapps.io/healthz` returned `status: ok`.
+* Live `/api/overview` returned `aws_stack.state: Hibernated`, `vault.connected: true` (`stairgapvaultckd4w1` / `vault-backups`), and `audit.connected: true` with `2` live `HYGIENE#SCAN` (`CLEAN`, `total_findings: 0`) records from AWS DynamoDB (`2026-12-19T08:24:15Z` and automated EventBridge run `2026-12-19T19:00:49Z`).
 
 ---
 
 ## 2. Open Items / Guardrail Reminders
 * Keep `infra/01-foundation/terraform.tfvars` strictly git-ignored (contains `azure_subscription_id`).
-* Keep Azure Container App on Consumption (`min_replicas = 0`, `0.25 vCPU / 0.5 GiB`, no Log Analytics workspace) when swapping from the placeholder image to `ghcr.io/nashadpk/airgapvault-api-ui` (port `8000`) in Phase 2.
-* For Phase 2 `api-ui` read access to AWS DynamoDB from Azure Container Apps, decide on an IAM-least-privilege read-only pattern (or temporary/scoped read credential via Container App secret—never committed to Git) without introducing always-on AWS compute.
+* Keep `enable_worm_lock = false` in dev/demo so `terraform destroy` always succeeds cleanly.
+* For Phase 3 `backup-worker` / `restore-verifier` access to Azure Blob Storage from the ephemeral AWS `k3s` cluster, pass a short-lived, container-scoped SAS token via Kubernetes `Secret` (generated on demand and never committed to Git).
 * Grafana Cloud wiring (`infra/modules/grafana-observability`) remains deferred until **Phase 4**.
 
 ---
 
-## 3. Exact Next 3 Steps (Phase 2)
-1. Start a Phase 2 **Plan Before Code** session for `app/api-ui/`, `app/backup-worker/`, and `app/restore-verifier/` (FastAPI + Recovery Readiness UI, `pg_dump` + `age` + S3/Azure Blob sync, and ephemeral PostgreSQL SQL checksum + Prometheus `/metrics` exporter).
-2. Build all three Docker images, run local Trivy scans (`0` Critical CVEs), and push public packages to `ghcr.io/nashadpk/`.
-3. Update `ui_container_image` and `ui_target_port = 8000` in `infra/01-foundation` (`terraform apply`), verify the live Recovery Readiness UI renders DynamoDB history and `AWS Stack: Hibernated` status at `https://ca-airgapvault-ui.wittysky-9026b050.centralindia.azurecontainerapps.io`, and pass the Phase 2 Verification Gate.
+## 3. Exact Next 3 Steps (Phase 3)
+1. Start a Phase 3 **Plan Before Code** session for `infra/02-aws-demo/`, `infra/modules/aws-demo-k3s/`, `charts/airgapvault/`, and `scripts/` (`demo-up.sh`, `destroy.sh`).
+2. Apply `infra/02-aws-demo` (IMDSv2 EC2 running `k3s` + S3 Object Lock bucket in Governance mode inside Layer 1's VPC), deploy the umbrella Helm chart (PostgreSQL + RBAC + `backup-worker` + `restore-verifier` Job), and execute a live end-to-end backup → S3 → Azure Blob → ephemeral PostgreSQL restore & SQL checksum drill.
+3. Verify the new encrypted backup object and `DR#VERIFY` (with live RTO seconds) appear on `https://ca-airgapvault-ui.wittysky-9026b050.centralindia.azurecontainerapps.io`, then run `scripts/destroy.sh` and verify `0` leftover EBS volumes/EIPs to pass the Phase 3 Verification Gate.

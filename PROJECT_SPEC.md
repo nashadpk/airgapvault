@@ -111,11 +111,11 @@ airgapvault/
 - [x] **Phase 1 — Layer 1 Foundation (`infra/01-foundation`)**
   - Provision AWS VPC, S3 Gateway Endpoint, OIDC IAM, Provisioned DynamoDB, Lambda Hygiene Janitor + SNS, Azure Resource Group, Azure Blob Vault (`Standard_LRS`), and Azure Container Apps Environment.
   - **Gate:** `terraform apply` succeeds; Lambda janitor runs cleanly via test invoke; AWS Cost Explorer & Azure Cost Management show `$0.00`.
-- [ ] **Phase 2 — Containerized App, Backup Worker & Restore Verifier (`app/`) (IN PROGRESS)**
+- [x] **Phase 2 — Containerized App, Backup Worker & Restore Verifier (`app/`)**
   - Build `api-ui`, `backup-worker` (`age` + AWS S3 / Azure Blob SDK), and `restore-verifier` (SQL checksum + Prometheus `/metrics`).
   - Deploy `api-ui` to Azure Container Apps (`min_replicas = 0`, 24/7 live HTTPS URL showing DynamoDB history + `AWS Stack: Hibernated` status).
   - **Gate:** Live Azure Container Apps HTTPS URL loads; Docker images pass Trivy scan with zero Critical CVEs.
-- [ ] **Phase 3 — Layer 2 Ephemeral AWS Demo & Helm (`infra/02-aws-demo` + `charts/airgapvault`)**
+- [ ] **Phase 3 — Layer 2 Ephemeral AWS Demo & Helm (`infra/02-aws-demo` + `charts/airgapvault`)(IN PROGRESS)***
   - Provision EC2 `k3s` + S3 Object Lock inside Layer 1 VPC; deploy Helm chart with RBAC for spawning restore-verifier `Job` pods.
   - **Gate:** End-to-end live drill completes (AWS DB → S3 → Azure Blob → K8s restore pod → SQL checksum verified → RTO logged in DynamoDB) AND `scripts/destroy.sh` tears down Layer 2 cleanly with 0 leftover EBS/EIPs.
 - [ ] **Phase 4 — Monitoring-as-Code (`grafana-observability`)**

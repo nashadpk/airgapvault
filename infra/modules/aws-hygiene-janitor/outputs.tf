@@ -22,3 +22,13 @@ output "lambda_function_arn" {
   value       = aws_lambda_function.janitor.arn
   description = "Lambda hygiene janitor function ARN."
 }
+
+output "audit_reader_function_name" {
+  value       = aws_lambda_function.audit_reader.function_name
+  description = "Read-only cross-cloud audit reader Lambda function name."
+}
+
+output "audit_reader_url" {
+  value       = aws_lambda_function_url.audit_reader.function_url
+  description = "HTTPS Lambda Function URL for reading sanitized DynamoDB audit history."
+}
