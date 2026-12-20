@@ -121,10 +121,10 @@ airgapvault/
 - [x] **Phase 4 — Monitoring-as-Code (`grafana-observability`)**
   - Configure Prometheus remote-write from `k3s` to Grafana Cloud; provision DR SLA Dashboard + Corrupted Backup Failure Alert via Terraform.
   - **Gate:** Simulated corrupted backup fails checksum and fires a real Grafana alert; live RTO graph renders.
-- [ ] **Phase 5 — CI/CD, Drift Detection & Prod EKS Benchmark (`.github/workflows/` + `infra/03-prod-eks`) (IN PROGRESS)**
+- [x] **Phase 5 — CI/CD, Drift Detection & Prod EKS Benchmark (`.github/workflows/` + `infra/03-prod-eks`)**
   - Wire OIDC workflows (`ci-validate-security`, `build-push-images`, `demo-aws-up`, `demo-aws-autodestroy`, `drift-check`) and `03-prod-eks` Infracost comparison.
   - **Gate:** PR displays automated Checkov + Trivy + Infracost Demo-vs-Prod diff; `demo-aws-autodestroy` verified cleanly.
-- [ ] **Phase 6 — Portfolio & Interview Packaging (`README.md`)**
+- [ ] **Phase 6 — Portfolio & Interview Packaging (`README.md`) (IN PROGRESS)**
   - Finalize Architecture Diagram, ADRs, failure-mode alert screenshot, Infracost screenshot, CV bullets, and 15-minute live demo script.
 
 ---

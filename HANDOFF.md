@@ -1,8 +1,8 @@
 # HANDOFF.md — AirGapVault v2
 
 **Last Updated:** 2026-12-20
-**Last Completed Phase:** Phase 4 — Monitoring-as-Code (`grafana-observability` + Prometheus Agent remote-write) (`PASSED`)
-**Next Active Phase:** Phase 5 — CI/CD, Drift Detection & Prod EKS Benchmark (`.github/workflows/` + `infra/03-prod-eks`)
+**Last Completed Phase:** Phase 5 — CI/CD, Drift Detection & Prod EKS Benchmark (`.github/workflows/` + `infra/03-prod-eks/`) (`PASSED`)
+**Next Active Phase:** Phase 6 — Portfolio & Interview Packaging (`README.md`)
 
 ---
 
@@ -10,7 +10,7 @@
 
 ### Phase 0 — Cloud & State Bootstrap (`PASSED`)
 * **Repository:** `https://github.com/nashadpk/airgapvault.git` (`main`, local path `C:\AirGapVault`)
-* **Windows CLIs Verified:** `git`, `terraform v1.17.3`, `aws-cli 2.37.9`, `az 2.94.1`, `gh 2.108.0`, `docker` (Docker Desktop + WSL 2)
+* **Windows CLIs Verified:** `git`, `terraform v1.17.3`, `aws-cli 2.37.9`, `az 2.94.1`, `gh 2.108.0`, `infracost 0.10.54`, `docker` (Docker Desktop + WSL 2)
 * **AWS (`ap-south-1` Mumbai):** Paid plan account authenticated as `airgap-bootstrap-admin`; Phase 0 `$0.01` Zero-Spend Budget active.
 * **Microsoft Azure (`centralindia` Pune):** `Azure subscription 1` authenticated via `az login`; resource providers registered.
 * **HCP Terraform:** Organization `airgapvault`, workspaces `01-foundation` and `02-aws-demo` in **Local** execution mode with remote state sharing enabled.
@@ -24,7 +24,7 @@
   * Private Subnets: `subnet-08966f7a3f9d90a42`, `subnet-0f0aafe45de49c2b4` (no NAT Gateway)
   * Free S3 Gateway VPC Endpoint: `vpce-0a7c39e34989731a2`
   * Baseline Security Groups: `demo_k3s` (`sg-06b112fba7f85667c`), `private_db` (`sg-07d1b819605197bdc`)
-  * GitHub OIDC IAM Roles: `airgapvault-gha-plan-ro` (RO), `airgapvault-gha-demo-deployer` (`main` branch only)
+  * GitHub OIDC IAM Roles (updated for GitHub's July 2026 immutable OIDC subject `nashadpk@46085508/airgapvault@1502103995`): `airgapvault-gha-plan-ro` (RO), `airgapvault-gha-demo-deployer` (`main` branch only)
   * DynamoDB Table (`PROVISIONED` 5 RCU / 5 WCU): `airgapvault-dr-audit`
   * Hygiene Janitor Lambda: `airgapvault-hygiene-janitor` (EventBridge daily `00:30 IST`)
   * SNS Alert Topic: `airgapvault-hygiene-alerts` (confirmed for `nashadpk02@gmail.com`)
@@ -50,28 +50,38 @@
 
 ### Phase 4 — Monitoring-as-Code (`PASSED` 2026-12-20)
 * **Created / Updated Artifacts:**
-  * `infra/modules/grafana-observability/` — Terraform `grafana/grafana` (`~> 3.18`) module provisioning the `AirGapVault` folder, **AirGapVault DR SLA & Restore Verification** dashboard (`dashboards/dr-sla-dashboard.json` tracking all 5 `restore-verifier` Prometheus metrics), email contact point (`nashadpk02@gmail.com`), notification routing policy, and `AirGapVault DR Alerts` rule group (**Corrupted Backup or Restore Failure** + **High RTO SLA Breach** with `no_data_state = "OK"` for zero false alerts during Layer 2 hibernation).
-  * `infra/01-foundation/` — Wired `grafana/grafana` provider and `module "grafana_observability"` gated by `var.enable_grafana` (`5 added, 0 changed, 0 destroyed`; Layer 1 remains `$0.00/mo` idle).
-  * `charts/airgapvault/` — Added lightweight `prom/prometheus:v2.55.1` Agent Mode (`templates/prometheus-agent.yaml`, `--enable-feature=agent`, namespace-scoped pod SD, `remote_write` credentials mounted read-only from runtime K8s `Secret`), added `prometheus.io/*` scrape annotations to `templates/restore-verifier-job.yaml`, and set `metricsServeSeconds: 45` in `values-demo.yaml`.
-  * `scripts/demo-up.sh` — Added optional runtime `airgapvault-grafana-remote-write` K8s `Secret` + Helm flag wiring, stripped Windows CRLF (`\r`) from CLI captures, removed `python3` dependency in favor of pure Bash base64 SSM payload, and added automatic SSM stdout/stderr dump on deploy failure.
-* **Phase 4 Verification Gate Evidence (2026-12-20):**
-  * **Grafana Cloud Dashboard:** Live at `https://cordialjuniper2040.grafana.net/d/airgapvault-dr-sla/airgapvault-dr-sla-and-restore-verification`.
-  * **Normal Drill (`backup-drill-1` → `restore-drill-1`):** Verified live RTO graph and `VERIFIED`/`VALID` panels populated via Prometheus Agent remote-write from `k3s`.
-  * **Corrupted Backup Drill (`restore-drill-corrupt-2`):** Uploaded tampered `backup-corrupt-drill.sql.age` + `.manifest.json` to `stairgapvaultckd4w1/vault-backups`; verifier caught `Ciphertext SHA-256 mismatch!`, logged `FAILED` to `airgapvault-dr-audit`, held `/metrics` open for 45s, and fired the real **AirGapVault Corrupted Backup or Restore Failure** (`severity=critical`) email alert to `nashadpk02@gmail.com` (auto-resolved cleanly after pod exit via `no_data_state = "OK"`).
-  * **Clean Teardown (`scripts/destroy.sh`):** Destroyed `12` Layer 2 resources with `0` unattached EBS volumes, `0` unassociated Elastic IPs, and `0` active Layer 2 EC2 instances (`$0.00` idle).
+  * `infra/modules/grafana-observability/` — Terraform `grafana/grafana` (`~> 3.18`) module provisioning the `AirGapVault` folder, **AirGapVault DR SLA & Restore Verification** dashboard (`dashboards/dr-sla-dashboard.json`), email contact point (`nashadpk02@gmail.com`), notification routing policy, and `AirGapVault DR Alerts` rule group (`no_data_state = "OK"`).
+  * `charts/airgapvault/` — Lightweight `prom/prometheus:v2.55.1` Agent Mode (`templates/prometheus-agent.yaml`) with `remote_write` to Grafana Cloud.
+* **Verified Evidence:** Live Grafana Cloud dashboard, normal RTO drill, and simulated corrupted backup drill (`restore-drill-corrupt-2`) firing a real critical email alert; Layer 2 destroyed cleanly (`$0.00` idle).
+
+### Phase 5 — CI/CD, Drift Detection & Prod EKS Benchmark (`PASSED` 2026-12-20)
+* **Created Infrastructure & CI/CD Artifacts:**
+  * `infra/modules/aws-prod-eks/` & `infra/03-prod-eks/` — CI-validated & Infracost-benchmarked **ONLY** (never applied, `$0.00/mo` actual spend): Multi-AZ EKS + Managed Node Group (`t3.medium`, IMDSv2 + KMS EBS), 2x NAT Gateways, private ALB, Multi-AZ RDS PostgreSQL 17 (`db.t4g.medium`, Secrets Manager password, KMS CMK), IRSA roles, and S3 Object Lock in `COMPLIANCE` WORM mode (`enable_worm_lock = true`).
+  * `.github/workflows/ci-validate-security.yml` — `terraform fmt/validate`, `tflint`, Checkov, Trivy (`v0.36.0`, zero CRITICAL enforced), and automated Infracost Demo-vs-Prod PR comment.
+  * `.github/workflows/build-push-images.yml` — Matrix Docker build → Trivy scan (zero CRITICAL CVEs) → push to `ghcr.io/nashadpk/` via `GITHUB_TOKEN`.
+  * `.github/workflows/demo-aws-up.yml` — Manual `workflow_dispatch` on `main` using keyless AWS OIDC (`airgapvault-gha-demo-deployer`) + optional Azure OIDC.
+  * `.github/workflows/demo-aws-autodestroy.yml` — Nightly `00:00 IST` (`30 18 * * *` UTC) + manual `workflow_dispatch` OIDC kill-switch running `scripts/destroy.sh`.
+  * `.github/workflows/drift-check.yml` — Weekly (`09:00 IST` Mondays) `terraform plan -detailed-exitcode` on `infra/01-foundation` using read-only AWS OIDC (`airgapvault-gha-plan-ro`).
+* **Configured GitHub Actions Variables & Secrets (Zero Static Cloud Keys):**
+  * Variables: `AWS_REGION`, `AWS_OIDC_PLAN_ROLE_ARN`, `AWS_OIDC_DEMO_DEPLOY_ROLE_ARN`, `ALERT_EMAIL`.
+  * Secrets: `TF_API_TOKEN` (HCP Terraform API token), `INFRACOST_API_KEY` (free Infracost CLI key).
+* **Phase 5 Verification Gate Evidence (2026-12-20):**
+  * **PR #1 (`https://github.com/nashadpk/airgapvault/pull/1`, merged to `main` at `862df0c`):** All `7/7` checks passed (`Terraform Format, Validate & TFLint`, `Checkov`, `Trivy IaC`, all 3 Docker `Build & Trivy Scan` jobs, and `Infracost`).
+  * **Live Infracost PR Benchmark (`ap-south-1`):** `infra/01-foundation` = **`$0.00/mo`**, `infra/02-aws-demo` = `~$18/mo` 24/7 (`~$0.05–$0.07` per 2-hr demo / `$0.00` idle), `infra/03-prod-eks` = **`$395.845/mo`** estimated 24/7 (**>99% FinOps savings**, `$0.00` actual EKS spend).
+  * **Keyless OIDC Auto-Destroy Verified (Run `50653407473`, 28s):** After updating `infra/01-foundation/variables.tf` (`github_repo = "nashadpk@46085508/airgapvault@1502103995"`, `0 added, 2 changed, 0 destroyed`), `demo-aws-autodestroy.yml` assumed `airgapvault-gha-demo-deployer` via OIDC, ran `scripts/destroy.sh`, and passed with `0` unattached EBS volumes, `0` unassociated EIPs, and `0` active Layer 2 EC2s (`$0.00` idle).
 
 ---
 
 ## 2. Open Items / Guardrail Reminders
 * Keep `infra/01-foundation/terraform.tfvars` strictly git-ignored (contains `azure_subscription_id`, `grafana_url`, `grafana_auth`, and `grafana_prometheus_datasource_name`).
-* Grafana Cloud Service Account issuing `glsa_` must have the **Admin** role so Terraform can read datasources and manage contact points / notification policies.
-* Keep `enable_worm_lock = false` in dev/demo so `scripts/destroy.sh` always succeeds cleanly.
-* `charts/airgapvault/values.yaml` uses `postgres:17-alpine` to match PostgreSQL 17 `pg_dump` inside `backup-worker`.
-* Both `scripts/demo-up.sh` and `scripts/destroy.sh` use pure Bash + AWS CLI (no `python3`) and strip `\r` from Windows CLI outputs.
+* GitHub repositories created after July 15, 2026 emit immutable OIDC subject claims (`repo:nashadpk@46085508/airgapvault@1502103995:...`); keep `github_repo` in `infra/01-foundation/variables.tf` pinned to this immutable ID format.
+* Keep `aquasecurity/trivy-action` pinned to `v`-prefixed post-incident releases (`v0.36.0`+).
+* Keep `enable_worm_lock = false` in dev/demo; `enable_worm_lock = true` and KMS CMK belong strictly inside `infra/03-prod-eks/` (never applied).
+* Optional: If you want `demo-aws-up.yml` to also mint the 2h Azure Blob SAS token in CI (and `drift-check.yml` to refresh Azure resources), add an Entra ID App Registration with a GitHub OIDC Federated Credential and set `AZURE_CLIENT_ID`, `AZURE_TENANT_ID`, and `AZURE_SUBSCRIPTION_ID` as GitHub repository variables.
 
 ---
 
-## 3. Exact Next 3 Steps (Phase 5 — CI/CD, Drift Detection & Prod EKS Benchmark)
-1. Start a fresh Phase 5 **Plan Before Code** session for `infra/modules/aws-prod-eks/`, `infra/03-prod-eks/` (CI-validated & Infracost-only, never applied), and `.github/workflows/` (`ci-validate-security.yml`, `build-push-images.yml`, `demo-aws-up.yml`, `demo-aws-autodestroy.yml`, `drift-check.yml`).
-2. Configure GitHub Actions OIDC repository variables/secrets (AWS OIDC role ARNs + Azure Federated Credential / Infracost API key — zero static IAM keys).
-3. Open a test PR to verify automated `terraform fmt/validate`, `tflint`, **Checkov**, **Trivy**, and **Infracost** Demo-vs-Prod cost diff, and verify `demo-aws-autodestroy.yml` runs cleanly.
+## 3. Exact Next 3 Steps (Phase 6 — Portfolio & Interview Packaging)
+1. Start a fresh Phase 6 **Plan Before Code** session to author the portfolio-ready `README.md` (Mermaid architecture diagram, ADRs, security & zero-waste FinOps tables, Infracost `$395.85/mo` vs. `$0.00` idle comparison, Grafana corrupted-backup alert evidence, and 15-minute live interview demo runbook).
+2. Capture and commit clean screenshots (optional `docs/images/`): live Azure Container Apps Recovery Readiness UI, Grafana Cloud DR SLA dashboard + corrupted-backup email alert, and PR #1 Infracost FinOps comment.
+3. Draft tailored Cloud/DevOps CV bullet points grounded in verified AirGapVault v2 metrics (`$0.00` idle, `>99%` FinOps savings vs. `$395.85/mo` EKS, keyless AWS OIDC, automated K8s DR restore verification + RTO SLA alerting).

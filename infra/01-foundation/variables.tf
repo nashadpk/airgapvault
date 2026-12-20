@@ -40,8 +40,8 @@ variable "azure_subscription_id" {
 
 variable "github_repo" {
   type        = string
-  default     = "nashadpk/airgapvault"
-  description = "GitHub repository in owner/repo format for OIDC trust."
+  default     = "nashadpk@46085508/airgapvault@1502103995"
+  description = "GitHub repository immutable OIDC subject identifier (owner@id/repo@id) for OIDC trust."
 }
 
 variable "alert_email" {
