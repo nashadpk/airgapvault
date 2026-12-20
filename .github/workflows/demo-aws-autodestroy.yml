@@ -1,0 +1,46 @@
+name: Demo AWS Auto-Destroy Kill-Switch (00:00 IST)
+
+on:
+  schedule:
+    # Nightly at 00:00 IST (18:30 UTC) to guarantee $0.00 idle AWS spend
+    - cron: "30 18 * * *"
+  workflow_dispatch:
+
+permissions:
+  id-token: write
+  contents: read
+
+concurrency:
+  group: layer2-aws-demo
+  cancel-in-progress: false
+
+jobs:
+  autodestroy:
+    name: Destroy 02-aws-demo & Verify Zero-Waste
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Configure AWS credentials via GitHub OIDC (zero static keys)
+        uses: aws-actions/configure-aws-credentials@v4
+        with:
+          role-to-assume: ${{ vars.AWS_OIDC_DEMO_DEPLOY_ROLE_ARN || 'arn:aws:iam::353452453998:role/airgapvault-gha-demo-deployer' }}
+          aws-region: ${{ vars.AWS_REGION || 'ap-south-1' }}
+          role-session-name: airgapvault-demo-autodestroy
+
+      - name: Setup Terraform (HCP Terraform Local Execution Mode)
+        uses: hashicorp/setup-terraform@v3
+        with:
+          terraform_version: "1.10.5"
+          cli_config_credentials_token: ${{ secrets.TF_API_TOKEN }}
+          terraform_wrapper: false
+
+      - name: Purge Governance S3 bucket, destroy 02-aws-demo & run zero-waste audit
+        run: bash scripts/destroy.sh
+
+      - name: Record teardown confirmation in summary
+        run: |
+          echo "### Layer 2 Auto-Destroy Completed" >> "$GITHUB_STEP_SUMMARY"
+          echo "- **Region:** \`ap-south-1\`" >> "$GITHUB_STEP_SUMMARY"
+          echo "- **Result:** Layer 2 destroyed and verified \`0\` unattached EBS volumes, \`0\` unassociated Elastic IPs, and \`0\` active Layer 2 EC2 instances (**\$0.00 idle**)." >> "$GITHUB_STEP_SUMMARY"

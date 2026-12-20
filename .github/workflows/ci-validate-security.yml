@@ -1,0 +1,176 @@
+name: CI Validate, Security & Infracost
+
+on:
+  pull_request:
+    branches: [main]
+  push:
+    branches: [main]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+  pull-requests: write
+
+concurrency:
+  group: ci-validate-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  terraform-validate-tflint:
+    name: Terraform Format, Validate & TFLint
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Setup Terraform
+        uses: hashicorp/setup-terraform@v3
+        with:
+          terraform_version: "1.10.5"
+          terraform_wrapper: false
+
+      - name: Check Terraform formatting
+        run: terraform fmt -check -recursive -diff infra/
+
+      - name: Validate Layer 1 (01-foundation), Layer 2 (02-aws-demo), Layer 3 (03-prod-eks)
+        run: |
+          for stack in infra/01-foundation infra/02-aws-demo infra/03-prod-eks; do
+            echo "=== Validating ${stack} ==="
+            terraform -chdir="${stack}" init -backend=false -input=false
+            terraform -chdir="${stack}" validate
+          done
+
+      - name: Setup TFLint
+        uses: terraform-linters/setup-tflint@v4
+        with:
+          tflint_version: latest
+
+      - name: Run TFLint across Terraform stacks & Prod EKS module
+        run: |
+          tflint --init
+          for dir in infra/01-foundation infra/02-aws-demo infra/03-prod-eks infra/modules/aws-prod-eks; do
+            echo "=== TFLint: ${dir} ==="
+            tflint --chdir="${dir}"
+          done
+
+  checkov-iac-scan:
+    name: Checkov IaC Security Scan
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Run Checkov against Terraform stacks
+        uses: bridgecrewio/checkov-action@v12
+        with:
+          directory: infra/
+          framework: terraform
+          output_format: cli
+          soft_fail: true
+          quiet: true
+          compact: true
+
+  trivy-config-scan:
+    name: Trivy IaC & Misconfiguration Scan
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Run Trivy misconfiguration scan (summary)
+        uses: aquasecurity/trivy-action@v0.36.0
+        with:
+          scan-type: config
+          scan-ref: .
+          format: table
+          severity: HIGH,CRITICAL
+          exit-code: "0"
+
+      - name: Enforce zero CRITICAL misconfigurations
+        uses: aquasecurity/trivy-action@v0.36.0
+        with:
+          scan-type: config
+          scan-ref: infra/03-prod-eks
+          format: table
+          severity: CRITICAL
+          exit-code: "1"
+
+  infracost-benchmark:
+    name: Infracost Demo vs Prod EKS Benchmark
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Check Infracost API key availability
+        id: check_key
+        env:
+          INFRACOST_API_KEY: ${{ secrets.INFRACOST_API_KEY }}
+        run: |
+          if [[ -n "${INFRACOST_API_KEY}" ]]; then
+            echo "configured=true" >> "$GITHUB_OUTPUT"
+          else
+            echo "configured=false" >> "$GITHUB_OUTPUT"
+            echo "INFRACOST_API_KEY secret is not configured; skipping live Infracost breakdown." >> "$GITHUB_STEP_SUMMARY"
+          fi
+
+      - name: Setup Infracost
+        if: steps.check_key.outputs.configured == 'true'
+        uses: infracost/actions/setup@v3
+        with:
+          api-key: ${{ secrets.INFRACOST_API_KEY }}
+
+      - name: Generate Infracost Demo vs Prod EKS comparison
+        if: steps.check_key.outputs.configured == 'true'
+        id: infracost
+        run: |
+          infracost breakdown --path=infra/02-aws-demo --format=json --out-file=/tmp/demo.json
+          infracost breakdown --path=infra/03-prod-eks --format=json --out-file=/tmp/prod.json
+
+          DEMO_MONTHLY="$(jq -r '.totalMonthlyCost // "0"' /tmp/demo.json)"
+          PROD_MONTHLY="$(jq -r '.totalMonthlyCost // "0"' /tmp/prod.json)"
+
+          cat <<EOF > /tmp/infracost-summary.md
+          ## AirGapVault v2 — Infracost FinOps Benchmark (ap-south-1)
+
+          | Stack | Architecture | Lifecycle | Estimated 24/7 Monthly Cost | Actual Monthly Spend |
+          | :--- | :--- | :--- | ---: | ---: |
+          | \`infra/01-foundation\` | AWS VPC + S3 GW Endpoint + OIDC + DynamoDB (5/5) + Lambda + Azure Container Apps (\`min_replicas=0\`) + Blob LRS | Always-On 24/7 | \$0.00 | **\$0.00** |
+          | \`infra/02-aws-demo\` | Ephemeral EC2 \`t3.small\` (\`k3s\`) + S3 Governance Vault | On-Demand + 00:00 IST Auto-Destroy | \$${DEMO_MONTHLY}/mo (if left 24/7) | **~\$0.05–\$0.07 per 2-hr demo (\$0.00 idle)** |
+          | \`infra/03-prod-eks\` | Multi-AZ EKS + Managed Nodes + 2x NAT GW + ALB + Multi-AZ RDS + KMS CMK + WORM Compliance | **CI-Validated Only (Never Applied)** | **\$${PROD_MONTHLY}/mo** | **\$0.00 (benchmark only)** |
+
+          > **FinOps Takeaway:** Running Layer 2 on-demand with a nightly \`00:00 IST\` OIDC kill-switch delivers live Kubernetes DR drills at **>99% cost savings** compared to an always-on Multi-AZ EKS production footprint (\`\$${PROD_MONTHLY}/mo\`).
+          EOF
+
+          cat /tmp/infracost-summary.md >> "$GITHUB_STEP_SUMMARY"
+
+      - name: Post Demo vs Prod Infracost comment on PR
+        if: github.event_name == 'pull_request' && steps.check_key.outputs.configured == 'true'
+        uses: actions/github-script@v7
+        with:
+          script: |
+            const fs = require('fs');
+            const body = fs.readFileSync('/tmp/infracost-summary.md', 'utf8');
+            const marker = '<!-- airgapvault-infracost-benchmark -->';
+            const commentBody = `${marker}\n${body}`;
+            const { data: comments } = await github.rest.issues.listComments({
+              owner: context.repo.owner,
+              repo: context.repo.repo,
+              issue_number: context.issue.number,
+            });
+            const existing = comments.find(c => c.body && c.body.includes(marker));
+            if (existing) {
+              await github.rest.issues.updateComment({
+                owner: context.repo.owner,
+                repo: context.repo.repo,
+                comment_id: existing.id,
+                body: commentBody,
+              });
+            } else {
+              await github.rest.issues.createComment({
+                owner: context.repo.owner,
+                repo: context.repo.repo,
+                issue_number: context.issue.number,
+                body: commentBody,
+              });
+            }
