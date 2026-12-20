@@ -28,7 +28,7 @@ AirGapVault addresses both:
 
 ## Multi-cloud architecture
 
-[docs/images/architecture-diagram.svg]
+<img src="docs/images/architecture-diagram.svg" alt="AirGapVault Multi-Cloud Architecture" width="100%" />
 
 <details>
 <summary>View Mermaid diagram</summary>
@@ -136,13 +136,13 @@ AirGapVault was validated against both healthy and corrupted restore drills befo
 ## Screenshots
 
 ### 1. Always-on Azure Container Apps Recovery Readiness UI (`$0.00/mo`)
-[docs/images/azure-recovery-ui.png]
+<img src="docs/images/azure-recovery-ui.png" alt="Always-on Azure Container Apps Recovery Readiness UI" width="100%" />
 
 ### 2. Grafana Cloud DR SLA & Restore Verification dashboard
-[docs/images/grafana-dr-sla-dashboard.jpg]
+<img src="docs/images/grafana-dr-sla-dashboard.jpg" alt="Grafana Cloud DR SLA and Restore Verification Dashboard" width="100%" />
 
 ### 3. Infracost FinOps benchmark on PR #1 (`$395.85/mo` prod EKS vs. `$0.00` idle)
-[docs/images/infracost-pr1-diff.png]
+<img src="docs/images/infracost-pr1-diff.png" alt="Infracost FinOps Benchmark on PR #1" width="100%" />
 
 ## Repository structure
 
