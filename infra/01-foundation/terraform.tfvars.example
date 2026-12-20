@@ -1,0 +1,32 @@
+# =============================================================================
+# AirGapVault — Layer 1 Foundation (infra/01-foundation) Example Variables
+# =============================================================================
+# Copy this file to `terraform.tfvars` (git-ignored) and fill in your own values:
+#   cp infra/01-foundation/terraform.tfvars.example infra/01-foundation/terraform.tfvars
+#
+# Never commit `terraform.tfvars` to Git.
+
+# --- Required: Cloud & Alerting ---
+azure_subscription_id = "00000000-0000-0000-0000-000000000000"
+alert_email           = "you@example.com"
+
+# --- Required for GitHub Actions OIDC ---
+# For repos created before July 15, 2026: "your-github-username/airgapvault"
+# For repos created after July 15, 2026 (immutable OIDC subject):
+#   "your-github-username@<owner_id>/airgapvault@<repo_id>"
+github_repo = "your-github-username/airgapvault"
+
+# --- Optional: Azure Budget Start Date (first day of current/next month, RFC3339) ---
+azure_budget_start_date = "2026-12-01T00:00:00Z"
+
+# --- Optional: Container Image for 24/7 Azure Container Apps UI ---
+# Uses the public GHCR image by default; swap in your own fork's GHCR package if desired.
+ui_container_image = "ghcr.io/nashadpk/airgapvault-api-ui:v2.0.0"
+
+# --- Optional: Grafana Cloud Free Tier Observability ---
+# Set enable_grafana = true once you create a free Grafana Cloud stack and Admin Service Account token.
+enable_grafana                     = false
+grafana_url                        = "https://<your-stack>.grafana.net"
+grafana_auth                       = "glsa_your_service_account_token_here"
+grafana_prometheus_datasource_name = "grafanacloud-<your-stack>-prom"
+rto_sla_seconds                    = 60

@@ -24,15 +24,15 @@ variable "aws_region" {
 variable "vpc_id" {
   type        = string
   description = "Layer 1 VPC ID (used for offline CI validation and Infracost benchmarking)."
-  default     = "vpc-0c89e4ab31ed5e78a"
+  default     = "vpc-00000000000000000"
 }
 
 variable "public_subnet_ids" {
   type        = list(string)
   description = "Layer 1 public subnet IDs across two ap-south-1 AZs."
   default = [
-    "subnet-078512e1b4b7b1297",
-    "subnet-050e0f4cd9500566e"
+    "subnet-00000000000000001",
+    "subnet-00000000000000002"
   ]
 }
 
@@ -40,15 +40,15 @@ variable "private_subnet_ids" {
   type        = list(string)
   description = "Layer 1 private subnet IDs across two ap-south-1 AZs."
   default = [
-    "subnet-08966f7a3f9d90a42",
-    "subnet-0f0aafe45de49c2b4"
+    "subnet-00000000000000003",
+    "subnet-00000000000000004"
   ]
 }
 
 variable "dynamodb_audit_table_arn" {
   type        = string
   description = "Layer 1 DynamoDB DR audit table ARN."
-  default     = "arn:aws:dynamodb:ap-south-1:353452453998:table/airgapvault-dr-audit"
+  default     = "arn:aws:dynamodb:ap-south-1:123456789012:table/airgapvault-dr-audit"
 }
 
 variable "eks_cluster_version" {

@@ -1,8 +1,8 @@
 # HANDOFF.md — AirGapVault v2
 
 **Last Updated:** 2026-12-20
-**Last Completed Phase:** Phase 5 — CI/CD, Drift Detection & Prod EKS Benchmark (`.github/workflows/` + `infra/03-prod-eks/`) (`PASSED`)
-**Next Active Phase:** Phase 6 — Portfolio & Interview Packaging (`README.md`)
+**Last Completed Phase:** Phase 6 — Portfolio & Interview Packaging (`README.md`) (`PASSED`)
+**Next Active Phase:** Project Complete (Portfolio-Ready — Optional Screenshot Commits & Live Interview Demos)
 
 ---
 
@@ -27,7 +27,7 @@
   * GitHub OIDC IAM Roles (updated for GitHub's July 2026 immutable OIDC subject `nashadpk@46085508/airgapvault@1502103995`): `airgapvault-gha-plan-ro` (RO), `airgapvault-gha-demo-deployer` (`main` branch only)
   * DynamoDB Table (`PROVISIONED` 5 RCU / 5 WCU): `airgapvault-dr-audit`
   * Hygiene Janitor Lambda: `airgapvault-hygiene-janitor` (EventBridge daily `00:30 IST`)
-  * SNS Alert Topic: `airgapvault-hygiene-alerts` (confirmed for `nashadpk02@gmail.com`)
+  * SNS Alert Topic: `airgapvault-hygiene-alerts` (confirmed for owner alert email)
 * **Verified Azure (`centralindia`) Outputs ($0.00/mo idle):**
   * Resource Group: `rg-airgapvault-foundation` (RG Consumption Budget active)
   * Blob Vault Storage Account (`Standard_LRS`, `Hot`): `stairgapvaultckd4w1` / container `vault-backups` (unlocked 7-day immutability policy, `enable_worm_lock = false`)
@@ -50,7 +50,7 @@
 
 ### Phase 4 — Monitoring-as-Code (`PASSED` 2026-12-20)
 * **Created / Updated Artifacts:**
-  * `infra/modules/grafana-observability/` — Terraform `grafana/grafana` (`~> 3.18`) module provisioning the `AirGapVault` folder, **AirGapVault DR SLA & Restore Verification** dashboard (`dashboards/dr-sla-dashboard.json`), email contact point (`nashadpk02@gmail.com`), notification routing policy, and `AirGapVault DR Alerts` rule group (`no_data_state = "OK"`).
+  * `infra/modules/grafana-observability/` — Terraform `grafana/grafana` (`~> 3.18`) module provisioning the `AirGapVault` folder, **AirGapVault DR SLA & Restore Verification** dashboard (`dashboards/dr-sla-dashboard.json`), email contact point (configured via `alert_email`), notification routing policy, and `AirGapVault DR Alerts` rule group (`no_data_state = "OK"`).
   * `charts/airgapvault/` — Lightweight `prom/prometheus:v2.55.1` Agent Mode (`templates/prometheus-agent.yaml`) with `remote_write` to Grafana Cloud.
 * **Verified Evidence:** Live Grafana Cloud dashboard, normal RTO drill, and simulated corrupted backup drill (`restore-drill-corrupt-2`) firing a real critical email alert; Layer 2 destroyed cleanly (`$0.00` idle).
 
@@ -70,6 +70,14 @@
   * **Live Infracost PR Benchmark (`ap-south-1`):** `infra/01-foundation` = **`$0.00/mo`**, `infra/02-aws-demo` = `~$18/mo` 24/7 (`~$0.05–$0.07` per 2-hr demo / `$0.00` idle), `infra/03-prod-eks` = **`$395.845/mo`** estimated 24/7 (**>99% FinOps savings**, `$0.00` actual EKS spend).
   * **Keyless OIDC Auto-Destroy Verified (Run `50653407473`, 28s):** After updating `infra/01-foundation/variables.tf` (`github_repo = "nashadpk@46085508/airgapvault@1502103995"`, `0 added, 2 changed, 0 destroyed`), `demo-aws-autodestroy.yml` assumed `airgapvault-gha-demo-deployer` via OIDC, ran `scripts/destroy.sh`, and passed with `0` unattached EBS volumes, `0` unassociated EIPs, and `0` active Layer 2 EC2s (`$0.00` idle).
 
+### Phase 6 — Portfolio & Interview Packaging (`PASSED` 2026-12-20)
+* **Created / Updated Artifacts (`$0.00` cloud cost — documentation-only phase):**
+  * `README.md` — Portfolio-grade showcase with live Azure UI & Grafana Cloud dashboard links, standalone vector architecture diagram (`docs/images/architecture-diagram.svg`) + collapsible Mermaid source, 5 ADRs, 3-layer Infracost FinOps benchmark (`$0.00` idle vs. `$395.85/mo` Prod EKS), security/OIDC table, corrupted-backup failure-mode evidence (`Ciphertext SHA-256 mismatch!`), self-service **Deploy & test in your own cloud accounts** Quickstart, and a 15-minute PowerShell live interview demo runbook.
+  * `docs/images/architecture-diagram.svg` & `docs/images/.gitkeep` — Standalone multi-cloud vector architecture diagram and screenshot directory.
+  * **Self-Service Portability & Privacy Cleanup:** Added `infra/01-foundation/terraform.tfvars.example`, `infra/02-aws-demo/terraform.tfvars.example`, and `scripts/grafana-remote-write.example.sh`; removed hardcoded AWS Account ID and email fallbacks from `.github/workflows/` and `infra/03-prod-eks/variables.tf`; cleared hardcoded storage account default in `charts/airgapvault/values.yaml`; redacted personal email from `HANDOFF.md`.
+  * `PROJECT_SPEC.md` & `HANDOFF.md` — Marked Phase 6 `PASSED` and finalized project handoff.
+* **CV Packaging:** Tailored Cloud/DevOps resume bullet points delivered grounded in verified AirGapVault metrics.
+
 ---
 
 ## 2. Open Items / Guardrail Reminders
@@ -81,7 +89,7 @@
 
 ---
 
-## 3. Exact Next 3 Steps (Phase 6 — Portfolio & Interview Packaging)
-1. Start a fresh Phase 6 **Plan Before Code** session to author the portfolio-ready `README.md` (Mermaid architecture diagram, ADRs, security & zero-waste FinOps tables, Infracost `$395.85/mo` vs. `$0.00` idle comparison, Grafana corrupted-backup alert evidence, and 15-minute live interview demo runbook).
-2. Capture and commit clean screenshots (optional `docs/images/`): live Azure Container Apps Recovery Readiness UI, Grafana Cloud DR SLA dashboard + corrupted-backup email alert, and PR #1 Infracost FinOps comment.
-3. Draft tailored Cloud/DevOps CV bullet points grounded in verified AirGapVault v2 metrics (`$0.00` idle, `>99%` FinOps savings vs. `$395.85/mo` EKS, keyless AWS OIDC, automated K8s DR restore verification + RTO SLA alerting).
+## 3. Exact Next 3 Steps (Post-Completion Polish)
+1. Capture and drop the 4 PNG screenshots into `docs/images/` (`azure-recovery-ui.png`, `grafana-dr-sla-dashboard.png`, `grafana-corrupt-alert.png`, `infracost-pr1-diff.png`) so they render inline in `README.md`.
+2. Commit and push Phase 6 (`README.md`, `docs/images/`, `HANDOFF.md`, `PROJECT_SPEC.md`) to `main` and verify the Mermaid diagram and tables render cleanly on GitHub.
+3. Add the verified AirGapVault v2 bullet points and live Azure Container Apps UI URL to your CV and LinkedIn profile.

@@ -1,7 +1,7 @@
 global:
   awsRegion: "ap-south-1"
   dynamodbTableName: "airgapvault-dr-audit"
-  azureStorageAccountName: "stairgapvaultckd4w1"
+  azureStorageAccountName: ""
   azureStorageContainerName: "vault-backups"
 
 aws:

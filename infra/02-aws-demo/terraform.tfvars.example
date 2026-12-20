@@ -1,0 +1,12 @@
+# =============================================================================
+# AirGapVault — Layer 2 Ephemeral AWS Demo (infra/02-aws-demo) Example Variables
+# =============================================================================
+# Copy this file to `terraform.tfvars` (git-ignored) only if you want to override
+# the default zero-waste demo settings.
+
+# Keep false for containerized PostgreSQL 17 inside k3s (~$0.05-$0.07 per 2-hr demo).
+# Set true only if you want to test with a private Amazon RDS db.t4g.micro instance.
+enable_rds = false
+
+# Keep false in dev/demo (S3 Governance mode) so `scripts/destroy.sh` always tears down cleanly.
+enable_worm_lock = false

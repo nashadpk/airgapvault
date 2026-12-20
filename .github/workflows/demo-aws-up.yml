@@ -39,7 +39,7 @@ jobs:
       - name: Configure AWS credentials via GitHub OIDC (zero static keys)
         uses: aws-actions/configure-aws-credentials@v4
         with:
-          role-to-assume: ${{ vars.AWS_OIDC_DEMO_DEPLOY_ROLE_ARN || 'arn:aws:iam::353452453998:role/airgapvault-gha-demo-deployer' }}
+          role-to-assume: ${{ vars.AWS_OIDC_DEMO_DEPLOY_ROLE_ARN }}
           aws-region: ${{ vars.AWS_REGION || 'ap-south-1' }}
           role-session-name: airgapvault-demo-up
 
