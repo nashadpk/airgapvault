@@ -1,0 +1,13 @@
+# Ephemeral Layer 2 Demo overrides (single-node k3s on t3.small)
+postgresSource:
+  enabled: true
+
+backupWorker:
+  # Triggered on-demand via: kubectl create job --from=cronjob/airgapvault-backup-worker ...
+  suspend: true
+
+restoreVerifier:
+  # Triggered on-demand via: kubectl create job --from=cronjob/airgapvault-restore-verifier ...
+  suspend: true
+  # Grafana Cloud remote-write wiring is deferred to Phase 4
+  metricsServeSeconds: 0

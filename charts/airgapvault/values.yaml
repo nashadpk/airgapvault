@@ -1,0 +1,82 @@
+global:
+  awsRegion: "ap-south-1"
+  dynamodbTableName: "airgapvault-dr-audit"
+  azureStorageAccountName: "stairgapvaultckd4w1"
+  azureStorageContainerName: "vault-backups"
+
+aws:
+  s3Bucket: ""
+  s3Prefix: "backups/"
+
+secrets:
+  # Created at runtime via kubectl create secret (never committed to Git).
+  # Required keys: PGPASSWORD, AGE_PUBLIC_KEY, AGE_PRIVATE_KEY, AZURE_STORAGE_SAS_TOKEN
+  existingSecretName: "airgapvault-runtime-secrets"
+
+serviceAccount:
+  create: true
+  name: "airgapvault-runner"
+  annotations: {}
+
+rbac:
+  create: true
+
+postgresSource:
+  enabled: true
+  image: "postgres:17-alpine"
+  port: 5432
+  database: "airgapdemo"
+  username: "airgapadmin"
+  resources:
+    requests:
+      cpu: "100m"
+      memory: "128Mi"
+    limits:
+      cpu: "500m"
+      memory: "384Mi"
+
+externalPostgres:
+  host: ""
+  port: "5432"
+  database: "airgapdemo"
+  username: "airgapadmin"
+
+backupWorker:
+  image:
+    repository: "ghcr.io/nashadpk/airgapvault-backup-worker"
+    tag: "v2.0.0"
+    pullPolicy: "IfNotPresent"
+  schedule: "0 */6 * * *"
+  suspend: true
+  resources:
+    requests:
+      cpu: "100m"
+      memory: "128Mi"
+    limits:
+      cpu: "500m"
+      memory: "384Mi"
+
+restoreVerifier:
+  image:
+    repository: "ghcr.io/nashadpk/airgapvault-restore-verifier"
+    tag: "v2.0.0"
+    pullPolicy: "IfNotPresent"
+  ephemeralPostgresImage: "postgres:17-alpine"
+  schedule: "30 */6 * * *"
+  suspend: true
+  metricsPort: 9101
+  metricsServeSeconds: 0
+  resources:
+    requests:
+      cpu: "100m"
+      memory: "128Mi"
+    limits:
+      cpu: "500m"
+      memory: "384Mi"
+  ephemeralPostgresResources:
+    requests:
+      cpu: "100m"
+      memory: "128Mi"
+    limits:
+      cpu: "400m"
+      memory: "256Mi"

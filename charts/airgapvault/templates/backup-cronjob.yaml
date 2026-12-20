@@ -1,0 +1,64 @@
+apiVersion: batch/v1
+kind: CronJob
+metadata:
+  name: {{ include "airgapvault.fullname" . }}-backup-worker
+  labels:
+    {{- include "airgapvault.labels" . | nindent 4 }}
+    app.kubernetes.io/component: backup-worker
+spec:
+  schedule: {{ .Values.backupWorker.schedule | quote }}
+  suspend: {{ .Values.backupWorker.suspend }}
+  concurrencyPolicy: Forbid
+  successfulJobsHistoryLimit: 3
+  failedJobsHistoryLimit: 3
+  jobTemplate:
+    spec:
+      backoffLimit: 1
+      template:
+        metadata:
+          labels:
+            {{- include "airgapvault.labels" . | nindent 12 }}
+            app.kubernetes.io/component: backup-worker
+        spec:
+          serviceAccountName: {{ include "airgapvault.serviceAccountName" . }}
+          restartPolicy: Never
+          containers:
+            - name: backup-worker
+              image: "{{ .Values.backupWorker.image.repository }}:{{ .Values.backupWorker.image.tag }}"
+              imagePullPolicy: {{ .Values.backupWorker.image.pullPolicy }}
+              env:
+                - name: PGHOST
+                  value: {{ include "airgapvault.pgHost" . | quote }}
+                - name: PGPORT
+                  value: {{ include "airgapvault.pgPort" . | quote }}
+                - name: PGDATABASE
+                  value: {{ include "airgapvault.pgDatabase" . | quote }}
+                - name: PGUSER
+                  value: {{ include "airgapvault.pgUser" . | quote }}
+                - name: PGPASSWORD
+                  valueFrom:
+                    secretKeyRef:
+                      name: {{ .Values.secrets.existingSecretName | quote }}
+                      key: PGPASSWORD
+                - name: AGE_PUBLIC_KEY
+                  valueFrom:
+                    secretKeyRef:
+                      name: {{ .Values.secrets.existingSecretName | quote }}
+                      key: AGE_PUBLIC_KEY
+                - name: AWS_REGION
+                  value: {{ .Values.global.awsRegion | quote }}
+                - name: AWS_S3_BUCKET
+                  value: {{ .Values.aws.s3Bucket | quote }}
+                - name: AWS_S3_PREFIX
+                  value: {{ .Values.aws.s3Prefix | quote }}
+                - name: AZURE_STORAGE_ACCOUNT_NAME
+                  value: {{ .Values.global.azureStorageAccountName | quote }}
+                - name: AZURE_STORAGE_CONTAINER_NAME
+                  value: {{ .Values.global.azureStorageContainerName | quote }}
+                - name: AZURE_STORAGE_SAS_TOKEN
+                  valueFrom:
+                    secretKeyRef:
+                      name: {{ .Values.secrets.existingSecretName | quote }}
+                      key: AZURE_STORAGE_SAS_TOKEN
+              resources:
+                {{- toYaml .Values.backupWorker.resources | nindent 16 }}

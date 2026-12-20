@@ -1,0 +1,6 @@
+apiVersion: v2
+name: airgapvault
+description: AirGapVault v2 umbrella Helm chart (source PostgreSQL, multi-cloud encrypted backup worker, ephemeral restore verifier, and least-privilege RBAC)
+type: application
+version: 0.2.0
+appVersion: "2.0.0"

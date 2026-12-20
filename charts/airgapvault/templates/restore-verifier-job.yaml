@@ -1,0 +1,91 @@
+apiVersion: batch/v1
+kind: CronJob
+metadata:
+  name: {{ include "airgapvault.fullname" . }}-restore-verifier
+  labels:
+    {{- include "airgapvault.labels" . | nindent 4 }}
+    app.kubernetes.io/component: restore-verifier
+spec:
+  schedule: {{ .Values.restoreVerifier.schedule | quote }}
+  suspend: {{ .Values.restoreVerifier.suspend }}
+  concurrencyPolicy: Forbid
+  successfulJobsHistoryLimit: 3
+  failedJobsHistoryLimit: 3
+  jobTemplate:
+    spec:
+      backoffLimit: 0
+      template:
+        metadata:
+          labels:
+            {{- include "airgapvault.labels" . | nindent 12 }}
+            app.kubernetes.io/component: restore-verifier
+        spec:
+          serviceAccountName: {{ include "airgapvault.serviceAccountName" . }}
+          restartPolicy: Never
+          # Native Kubernetes sidecar initContainer: starts throwaway PostgreSQL first,
+          # waits for pg_isready, and automatically terminates when restore-verifier exits.
+          initContainers:
+            - name: ephemeral-postgres
+              image: {{ .Values.restoreVerifier.ephemeralPostgresImage | quote }}
+              restartPolicy: Always
+              env:
+                - name: POSTGRES_DB
+                  value: "airgap_restore"
+                - name: POSTGRES_USER
+                  value: "restoreadmin"
+                - name: POSTGRES_PASSWORD
+                  value: "ephemeral-restore-pass"
+              readinessProbe:
+                exec:
+                  command:
+                    - pg_isready
+                    - -U
+                    - restoreadmin
+                    - -d
+                    - airgap_restore
+                initialDelaySeconds: 3
+                periodSeconds: 3
+              resources:
+                {{- toYaml .Values.restoreVerifier.ephemeralPostgresResources | nindent 16 }}
+          containers:
+            - name: restore-verifier
+              image: "{{ .Values.restoreVerifier.image.repository }}:{{ .Values.restoreVerifier.image.tag }}"
+              imagePullPolicy: {{ .Values.restoreVerifier.image.pullPolicy }}
+              ports:
+                - containerPort: {{ .Values.restoreVerifier.metricsPort }}
+                  name: metrics
+              env:
+                - name: RESTORE_PGHOST
+                  value: "127.0.0.1"
+                - name: RESTORE_PGPORT
+                  value: "5432"
+                - name: RESTORE_PGUSER
+                  value: "restoreadmin"
+                - name: RESTORE_PGPASSWORD
+                  value: "ephemeral-restore-pass"
+                - name: RESTORE_PGDATABASE
+                  value: "airgap_restore"
+                - name: AGE_PRIVATE_KEY
+                  valueFrom:
+                    secretKeyRef:
+                      name: {{ .Values.secrets.existingSecretName | quote }}
+                      key: AGE_PRIVATE_KEY
+                - name: AZURE_STORAGE_ACCOUNT_NAME
+                  value: {{ .Values.global.azureStorageAccountName | quote }}
+                - name: AZURE_STORAGE_CONTAINER_NAME
+                  value: {{ .Values.global.azureStorageContainerName | quote }}
+                - name: AZURE_STORAGE_SAS_TOKEN
+                  valueFrom:
+                    secretKeyRef:
+                      name: {{ .Values.secrets.existingSecretName | quote }}
+                      key: AZURE_STORAGE_SAS_TOKEN
+                - name: AWS_REGION
+                  value: {{ .Values.global.awsRegion | quote }}
+                - name: DYNAMODB_TABLE_NAME
+                  value: {{ .Values.global.dynamodbTableName | quote }}
+                - name: METRICS_PORT
+                  value: {{ .Values.restoreVerifier.metricsPort | quote }}
+                - name: METRICS_SERVE_SECONDS
+                  value: {{ .Values.restoreVerifier.metricsServeSeconds | quote }}
+              resources:
+                {{- toYaml .Values.restoreVerifier.resources | nindent 16 }}

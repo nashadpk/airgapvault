@@ -1,4 +1,4 @@
-# PROJECT_SPEC.md — AirGapVault v2
+﻿# PROJECT_SPEC.md — AirGapVault v2
 
 > **Single Source of Truth:** All architecture, Terraform, Kubernetes, CI/CD, and AI-assisted coding sessions must strictly obey this specification. Do not deviate from locked regions, directory paths, or cost guardrails without explicit owner approval.
 
@@ -115,10 +115,10 @@ airgapvault/
   - Build `api-ui`, `backup-worker` (`age` + AWS S3 / Azure Blob SDK), and `restore-verifier` (SQL checksum + Prometheus `/metrics`).
   - Deploy `api-ui` to Azure Container Apps (`min_replicas = 0`, 24/7 live HTTPS URL showing DynamoDB history + `AWS Stack: Hibernated` status).
   - **Gate:** Live Azure Container Apps HTTPS URL loads; Docker images pass Trivy scan with zero Critical CVEs.
-- [ ] **Phase 3 — Layer 2 Ephemeral AWS Demo & Helm (`infra/02-aws-demo` + `charts/airgapvault`)(IN PROGRESS)***
+- [x] **Phase 3 — Layer 2 Ephemeral AWS Demo & Helm (`infra/02-aws-demo` + `charts/airgapvault`)**
   - Provision EC2 `k3s` + S3 Object Lock inside Layer 1 VPC; deploy Helm chart with RBAC for spawning restore-verifier `Job` pods.
   - **Gate:** End-to-end live drill completes (AWS DB → S3 → Azure Blob → K8s restore pod → SQL checksum verified → RTO logged in DynamoDB) AND `scripts/destroy.sh` tears down Layer 2 cleanly with 0 leftover EBS/EIPs.
-- [ ] **Phase 4 — Monitoring-as-Code (`grafana-observability`)**
+- [ ] **Phase 4 — Monitoring-as-Code (`grafana-observability`) (IN PROGRESS)**
   - Configure Prometheus remote-write from `k3s` to Grafana Cloud; provision DR SLA Dashboard + Corrupted Backup Failure Alert via Terraform.
   - **Gate:** Simulated corrupted backup fails checksum and fires a real Grafana alert; live RTO graph renders.
 - [ ] **Phase 5 — CI/CD, Drift Detection & Prod EKS Benchmark (`.github/workflows/` + `infra/03-prod-eks`)**

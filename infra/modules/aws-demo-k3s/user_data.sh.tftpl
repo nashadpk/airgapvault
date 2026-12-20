@@ -1,0 +1,39 @@
+#!/usr/bin/env bash
+set -euo pipefail
+
+exec > >(tee /var/log/airgapvault-bootstrap.log | logger -t airgapvault-bootstrap) 2>&1
+
+echo "[Bootstrap] Starting k3s + Helm installation on Amazon Linux 2023 (${aws_region})..."
+
+dnf install -y jq tar gzip
+
+# Install k3s without Traefik to keep memory footprint lean on t3.small
+curl -sfL https://get.k3s.io | INSTALL_K3S_EXEC="server --disable traefik --write-kubeconfig-mode 644" sh -
+
+# Install Helm v3
+curl -sfL https://raw.githubusercontent.com/helm/helm/main/scripts/get-helm-3 | bash
+
+# Ensure kubectl & helm are accessible for SSM sessions
+cat <<'EOF' > /etc/profile.d/airgapvault-k3s.sh
+export KUBECONFIG=/etc/rancher/k3s/k3s.yaml
+export PATH=$PATH:/usr/local/bin
+EOF
+chmod 644 /etc/profile.d/airgapvault-k3s.sh
+
+export KUBECONFIG=/etc/rancher/k3s/k3s.yaml
+export PATH=$PATH:/usr/local/bin
+
+echo "[Bootstrap] Waiting for k3s node to become Ready..."
+for i in $(seq 1 60); do
+  if kubectl get nodes 2>/dev/null | grep -q " Ready"; then
+    echo "[Bootstrap] k3s node is Ready!"
+    break
+  fi
+  sleep 3
+done
+
+kubectl get nodes
+helm version --short
+
+touch /var/log/airgapvault-bootstrap-ready
+echo "[Bootstrap] AirGapVault Layer 2 k3s bootstrap complete."

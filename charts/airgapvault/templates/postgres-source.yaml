@@ -1,0 +1,114 @@
+{{- if .Values.postgresSource.enabled }}
+apiVersion: v1
+kind: ConfigMap
+metadata:
+  name: {{ include "airgapvault.fullname" . }}-postgres-seed
+  labels:
+    {{- include "airgapvault.labels" . | nindent 4 }}
+data:
+  01-seed.sql: |
+    CREATE TABLE IF NOT EXISTS vault_customers (
+      customer_id SERIAL PRIMARY KEY,
+      account_code VARCHAR(32) NOT NULL UNIQUE,
+      organization VARCHAR(120) NOT NULL,
+      region VARCHAR(32) NOT NULL,
+      created_at TIMESTAMPTZ NOT NULL DEFAULT NOW()
+    );
+
+    CREATE TABLE IF NOT EXISTS vault_ledger (
+      tx_id SERIAL PRIMARY KEY,
+      account_code VARCHAR(32) NOT NULL REFERENCES vault_customers(account_code),
+      amount_cents BIGINT NOT NULL,
+      status VARCHAR(24) NOT NULL,
+      recorded_at TIMESTAMPTZ NOT NULL DEFAULT NOW()
+    );
+
+    INSERT INTO vault_customers (account_code, organization, region) VALUES
+      ('ACCT-1001', 'Mumbai FinOps Labs', 'ap-south-1'),
+      ('ACCT-1002', 'Pune Cloud Security', 'centralindia'),
+      ('ACCT-1003', 'Kochi Resilience Systems', 'ap-south-1')
+    ON CONFLICT (account_code) DO NOTHING;
+
+    INSERT INTO vault_ledger (account_code, amount_cents, status) VALUES
+      ('ACCT-1001', 150000, 'SETTLED'),
+      ('ACCT-1001', 42500, 'SETTLED'),
+      ('ACCT-1002', 89000, 'SETTLED'),
+      ('ACCT-1003', 210000, 'VERIFIED');
+---
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: {{ include "airgapvault.fullname" . }}-postgres-source
+  labels:
+    {{- include "airgapvault.labels" . | nindent 4 }}
+    app.kubernetes.io/component: postgres-source
+spec:
+  replicas: 1
+  selector:
+    matchLabels:
+      app.kubernetes.io/instance: {{ .Release.Name }}
+      app.kubernetes.io/component: postgres-source
+  template:
+    metadata:
+      labels:
+        {{- include "airgapvault.labels" . | nindent 8 }}
+        app.kubernetes.io/component: postgres-source
+    spec:
+      containers:
+        - name: postgres
+          image: {{ .Values.postgresSource.image | quote }}
+          ports:
+            - containerPort: {{ .Values.postgresSource.port }}
+              name: postgres
+          env:
+            - name: POSTGRES_DB
+              value: {{ .Values.postgresSource.database | quote }}
+            - name: POSTGRES_USER
+              value: {{ .Values.postgresSource.username | quote }}
+            - name: POSTGRES_PASSWORD
+              valueFrom:
+                secretKeyRef:
+                  name: {{ .Values.secrets.existingSecretName | quote }}
+                  key: PGPASSWORD
+          readinessProbe:
+            exec:
+              command:
+                - pg_isready
+                - -U
+                - {{ .Values.postgresSource.username | quote }}
+                - -d
+                - {{ .Values.postgresSource.database | quote }}
+            initialDelaySeconds: 5
+            periodSeconds: 5
+          volumeMounts:
+            - name: seed-sql
+              mountPath: /docker-entrypoint-initdb.d
+              readOnly: true
+            - name: pgdata
+              mountPath: /var/lib/postgresql/data
+          resources:
+            {{- toYaml .Values.postgresSource.resources | nindent 12 }}
+      volumes:
+        - name: seed-sql
+          configMap:
+            name: {{ include "airgapvault.fullname" . }}-postgres-seed
+        - name: pgdata
+          emptyDir: {}
+---
+apiVersion: v1
+kind: Service
+metadata:
+  name: {{ include "airgapvault.fullname" . }}-postgres-source
+  labels:
+    {{- include "airgapvault.labels" . | nindent 4 }}
+    app.kubernetes.io/component: postgres-source
+spec:
+  type: ClusterIP
+  selector:
+    app.kubernetes.io/instance: {{ .Release.Name }}
+    app.kubernetes.io/component: postgres-source
+  ports:
+    - name: postgres
+      port: {{ .Values.postgresSource.port }}
+      targetPort: {{ .Values.postgresSource.port }}
+{{- end }}
