@@ -122,11 +122,11 @@ resource "aws_security_group" "eks_cluster" {
   vpc_id      = var.vpc_id
 
   egress {
-    description = "Allow cluster control plane outbound traffic to VPC and AWS APIs"
+    description = "Allow cluster control plane outbound traffic strictly within VPC CIDR"
     from_port   = 443
     to_port     = 443
     protocol    = "tcp"
-    cidr_blocks = ["0.0.0.0/0"]
+    cidr_blocks = ["10.20.0.0/16"]
   }
 
   tags = {
@@ -389,11 +389,11 @@ resource "aws_security_group" "alb" {
   vpc_id      = var.vpc_id
 
   ingress {
-    description = "HTTPS ingress to production ALB"
+    description = "HTTPS ingress to internal production ALB from VPC"
     from_port   = 443
     to_port     = 443
     protocol    = "tcp"
-    cidr_blocks = ["0.0.0.0/0"]
+    cidr_blocks = ["10.20.0.0/16"]
   }
 
   egress {
