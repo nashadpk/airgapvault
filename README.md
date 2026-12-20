@@ -320,6 +320,7 @@ Tear down Layer 2 and confirm no billable AWS resources remain:
 gh workflow run demo-aws-autodestroy.yml --ref main
 gh run watch
 
+
 # Independent zero-waste verification in ap-south-1
 aws ec2 describe-volumes --region ap-south-1 --filters "Name=status,Values=available" --query "Volumes[].VolumeId"
 aws ec2 describe-addresses --region ap-south-1 --query "Addresses[?AssociationId==null].AllocationId"
