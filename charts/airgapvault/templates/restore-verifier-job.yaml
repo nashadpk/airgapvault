@@ -19,6 +19,10 @@ spec:
           labels:
             {{- include "airgapvault.labels" . | nindent 12 }}
             app.kubernetes.io/component: restore-verifier
+          annotations:
+            prometheus.io/scrape: "true"
+            prometheus.io/port: {{ .Values.restoreVerifier.metricsPort | quote }}
+            prometheus.io/path: "/metrics"
         spec:
           serviceAccountName: {{ include "airgapvault.serviceAccountName" . }}
           restartPolicy: Never

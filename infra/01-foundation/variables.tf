@@ -90,3 +90,35 @@ variable "ui_target_port" {
   default     = 8000
   description = "Target ingress port for the Azure Container App (FastAPI on 8000)."
 }
+
+# --- Phase 4: Grafana Cloud Free Tier Observability ---
+variable "enable_grafana" {
+  type        = bool
+  default     = false
+  description = "Set true to provision Grafana Cloud DR SLA dashboard and alerts (requires grafana_url and grafana_auth)."
+}
+
+variable "grafana_url" {
+  type        = string
+  default     = ""
+  description = "Grafana Cloud stack URL (e.g. https://<stack>.grafana.net). Supply via git-ignored terraform.tfvars or TF_VAR_grafana_url."
+}
+
+variable "grafana_auth" {
+  type        = string
+  sensitive   = true
+  default     = ""
+  description = "Grafana Cloud Service Account token (glsa_...). Supply via git-ignored terraform.tfvars or TF_VAR_grafana_auth."
+}
+
+variable "grafana_prometheus_datasource_name" {
+  type        = string
+  default     = "grafanacloud-prom"
+  description = "Exact name of the Grafana Cloud Prometheus data source (e.g. grafanacloud-<stack>-prom)."
+}
+
+variable "rto_sla_seconds" {
+  type        = number
+  default     = 60
+  description = "Recovery Time Objective (RTO) SLA threshold in seconds for Grafana warning alerts."
+}

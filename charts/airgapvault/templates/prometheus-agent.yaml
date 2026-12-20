@@ -1,0 +1,112 @@
+{{- if .Values.monitoring.enabled }}
+apiVersion: v1
+kind: ConfigMap
+metadata:
+  name: {{ include "airgapvault.fullname" . }}-prometheus-agent
+  labels:
+    {{- include "airgapvault.labels" . | nindent 4 }}
+    app.kubernetes.io/component: prometheus-agent
+data:
+  prometheus.yml: |
+    global:
+      scrape_interval: {{ .Values.monitoring.scrapeInterval | default "10s" }}
+      external_labels:
+        cluster: {{ .Values.monitoring.clusterName | default "airgapvault-k3s-demo" | quote }}
+        project: "airgapvault"
+
+    scrape_configs:
+      - job_name: "airgapvault-pods"
+        kubernetes_sd_configs:
+          - role: pod
+            namespaces:
+              names:
+                - {{ .Release.Namespace | quote }}
+        relabel_configs:
+          - source_labels: [__meta_kubernetes_pod_annotation_prometheus_io_scrape]
+            action: keep
+            regex: "true"
+          - source_labels: [__meta_kubernetes_pod_annotation_prometheus_io_path]
+            action: replace
+            target_label: __metrics_path__
+            regex: (.+)
+          - source_labels: [__address__, __meta_kubernetes_pod_annotation_prometheus_io_port]
+            action: replace
+            regex: ([^:]+)(?::\d+)?;(\d+)
+            replacement: $1:$2
+            target_label: __address__
+          - source_labels: [__meta_kubernetes_namespace]
+            action: replace
+            target_label: namespace
+          - source_labels: [__meta_kubernetes_pod_name]
+            action: replace
+            target_label: pod
+          - source_labels: [__meta_kubernetes_pod_label_app_kubernetes_io_component]
+            action: replace
+            target_label: component
+
+    remote_write:
+      - url: {{ required "monitoring.remoteWriteUrl is required when monitoring.enabled is true" .Values.monitoring.remoteWriteUrl | quote }}
+        basic_auth:
+          username_file: /etc/prometheus/secrets/username
+          password_file: /etc/prometheus/secrets/api_key
+---
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: {{ include "airgapvault.fullname" . }}-prometheus-agent
+  labels:
+    {{- include "airgapvault.labels" . | nindent 4 }}
+    app.kubernetes.io/component: prometheus-agent
+spec:
+  replicas: 1
+  selector:
+    matchLabels:
+      app.kubernetes.io/name: {{ include "airgapvault.name" . }}
+      app.kubernetes.io/instance: {{ .Release.Name }}
+      app.kubernetes.io/component: prometheus-agent
+  template:
+    metadata:
+      labels:
+        {{- include "airgapvault.labels" . | nindent 8 }}
+        app.kubernetes.io/component: prometheus-agent
+    spec:
+      serviceAccountName: {{ include "airgapvault.serviceAccountName" . }}
+      containers:
+        - name: prometheus-agent
+          image: {{ .Values.monitoring.prometheusImage | quote }}
+          imagePullPolicy: IfNotPresent
+          args:
+            - "--config.file=/etc/prometheus/prometheus.yml"
+            - "--enable-feature=agent"
+            - "--storage.agent.path=/prometheus"
+            - "--log.level=info"
+          ports:
+            - containerPort: 9090
+              name: http
+          volumeMounts:
+            - name: config
+              mountPath: /etc/prometheus/prometheus.yml
+              subPath: prometheus.yml
+              readOnly: true
+            - name: remote-write-secret
+              mountPath: /etc/prometheus/secrets
+              readOnly: true
+            - name: wal-data
+              mountPath: /prometheus
+          resources:
+            {{- toYaml .Values.monitoring.resources | nindent 12 }}
+      volumes:
+        - name: config
+          configMap:
+            name: {{ include "airgapvault.fullname" . }}-prometheus-agent
+        - name: remote-write-secret
+          secret:
+            secretName: {{ .Values.monitoring.existingSecretName | quote }}
+            items:
+              - key: username
+                path: username
+              - key: api_key
+                path: api_key
+        - name: wal-data
+          emptyDir: {}
+{{- end }}

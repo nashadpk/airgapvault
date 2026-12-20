@@ -80,3 +80,20 @@ restoreVerifier:
     limits:
       cpu: "400m"
       memory: "256Mi"
+
+monitoring:
+  # Enabled at deploy time when Grafana Cloud Prometheus remote-write credentials are provided.
+  enabled: false
+  prometheusImage: "prom/prometheus:v2.55.1"
+  scrapeInterval: "10s"
+  clusterName: "airgapvault-k3s-demo"
+  remoteWriteUrl: ""
+  # Created at runtime via kubectl create secret (keys: username, api_key; never committed to Git).
+  existingSecretName: "airgapvault-grafana-remote-write"
+  resources:
+    requests:
+      cpu: "50m"
+      memory: "64Mi"
+    limits:
+      cpu: "200m"
+      memory: "192Mi"

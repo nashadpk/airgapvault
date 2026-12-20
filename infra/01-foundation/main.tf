@@ -66,3 +66,12 @@ resource "aws_budgets_budget" "zero_spend" {
     subscriber_email_addresses = [var.alert_email]
   }
 }
+
+module "grafana_observability" {
+  count  = var.enable_grafana ? 1 : 0
+  source = "../modules/grafana-observability"
+
+  alert_email                = var.alert_email
+  prometheus_datasource_name = var.grafana_prometheus_datasource_name
+  rto_sla_seconds            = var.rto_sla_seconds
+}

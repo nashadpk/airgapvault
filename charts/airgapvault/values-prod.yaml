@@ -36,3 +36,8 @@ restoreVerifier:
     limits:
       cpu: "1000m"
       memory: "1Gi"
+
+monitoring:
+  enabled: true
+  scrapeInterval: "15s"
+  clusterName: "airgapvault-prod-eks"

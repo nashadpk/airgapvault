@@ -9,5 +9,9 @@ backupWorker:
 restoreVerifier:
   # Triggered on-demand via: kubectl create job --from=cronjob/airgapvault-restore-verifier ...
   suspend: true
-  # Grafana Cloud remote-write wiring is deferred to Phase 4
-  metricsServeSeconds: 0
+  # Keep /metrics open for 45s so Prometheus Agent completes 3-4 scrapes (10s interval) before exit.
+  metricsServeSeconds: 45
+
+monitoring:
+  scrapeInterval: "10s"
+  clusterName: "airgapvault-k3s-demo"

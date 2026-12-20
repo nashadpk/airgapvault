@@ -21,3 +21,8 @@ provider "azurerm" {
   subscription_id                 = var.azure_subscription_id
   resource_provider_registrations = "none"
 }
+
+provider "grafana" {
+  url  = var.grafana_url != "" ? var.grafana_url : null
+  auth = var.grafana_auth != "" ? var.grafana_auth : null
+}

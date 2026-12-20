@@ -118,10 +118,10 @@ airgapvault/
 - [x] **Phase 3 — Layer 2 Ephemeral AWS Demo & Helm (`infra/02-aws-demo` + `charts/airgapvault`)**
   - Provision EC2 `k3s` + S3 Object Lock inside Layer 1 VPC; deploy Helm chart with RBAC for spawning restore-verifier `Job` pods.
   - **Gate:** End-to-end live drill completes (AWS DB → S3 → Azure Blob → K8s restore pod → SQL checksum verified → RTO logged in DynamoDB) AND `scripts/destroy.sh` tears down Layer 2 cleanly with 0 leftover EBS/EIPs.
-- [ ] **Phase 4 — Monitoring-as-Code (`grafana-observability`) (IN PROGRESS)**
+- [x] **Phase 4 — Monitoring-as-Code (`grafana-observability`)**
   - Configure Prometheus remote-write from `k3s` to Grafana Cloud; provision DR SLA Dashboard + Corrupted Backup Failure Alert via Terraform.
   - **Gate:** Simulated corrupted backup fails checksum and fires a real Grafana alert; live RTO graph renders.
-- [ ] **Phase 5 — CI/CD, Drift Detection & Prod EKS Benchmark (`.github/workflows/` + `infra/03-prod-eks`)**
+- [ ] **Phase 5 — CI/CD, Drift Detection & Prod EKS Benchmark (`.github/workflows/` + `infra/03-prod-eks`) (IN PROGRESS)**
   - Wire OIDC workflows (`ci-validate-security`, `build-push-images`, `demo-aws-up`, `demo-aws-autodestroy`, `drift-check`) and `03-prod-eks` Infracost comparison.
   - **Gate:** PR displays automated Checkov + Trivy + Infracost Demo-vs-Prod diff; `demo-aws-autodestroy` verified cleanly.
 - [ ] **Phase 6 — Portfolio & Interview Packaging (`README.md`)**

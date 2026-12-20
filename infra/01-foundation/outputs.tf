@@ -81,3 +81,14 @@ output "azure_ui_managed_identity_client_id" {
 output "azure_container_app_url" {
   value = module.azure_vault_ui.container_app_url
 }
+
+# --- Grafana Cloud Observability (Phase 4) ---
+output "grafana_dashboard_url" {
+  value       = var.enable_grafana ? module.grafana_observability[0].dashboard_url : null
+  description = "URL of the Terraform-managed AirGapVault DR SLA dashboard in Grafana Cloud."
+}
+
+output "grafana_alert_rule_group_name" {
+  value       = var.enable_grafana ? module.grafana_observability[0].alert_rule_group_name : null
+  description = "Name of the Terraform-managed Grafana DR alert rule group."
+}
